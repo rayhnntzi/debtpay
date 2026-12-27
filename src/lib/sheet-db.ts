@@ -2,6 +2,7 @@ import "server-only";
 import crypto from "crypto";
 import fs from "fs/promises";
 import path from "path";
+import { get as blobGet, put as blobPut } from "@vercel/blob";
 import type { AdminSettings, OcrResult, PaymentStatus } from "@/lib/types";
 
 export interface SheetProfile {
@@ -256,10 +257,16 @@ const globalStore = globalThis as unknown as {
   __debtpayMemoryDb?: SpreadsheetDatabase;
 };
 
+const BLOB_DB_PATH = "debtpay-database.json";
+
 export function getGoogleSheetsUrl(): string | null {
   const url = (process.env.GOOGLE_SHEETS_WEBAPP_URL || "").trim();
   if (!url || url.includes("your-script-id")) return null;
   return url;
+}
+
+export function isVercelBlobConfigured(): boolean {
+  return Boolean((process.env.BLOB_READ_WRITE_TOKEN || "").trim());
 }
 
 export function getStorageMode(): "google_sheets" | "local_spreadsheet" {
@@ -277,7 +284,47 @@ function cloneStarter(): SpreadsheetDatabase {
   return JSON.parse(JSON.stringify(STARTER_SPREADSHEET)) as SpreadsheetDatabase;
 }
 
+async function readBlobDb(): Promise<SpreadsheetDatabase | null> {
+  if (!isVercelBlobConfigured()) return null;
+  try {
+    const result = await blobGet(BLOB_DB_PATH, {
+      access: "private",
+      useCache: false,
+    });
+    if (!result || result.statusCode !== 200 || !result.stream) {
+      return null;
+    }
+    const text = await new Response(result.stream).text();
+    const parsed = JSON.parse(text) as SpreadsheetDatabase;
+    if (parsed && Array.isArray(parsed.profiles) && Array.isArray(parsed.debts)) {
+      return parsed;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+async function writeBlobDb(db: SpreadsheetDatabase): Promise<void> {
+  if (!isVercelBlobConfigured()) return;
+  await blobPut(BLOB_DB_PATH, JSON.stringify(db, null, 2), {
+    access: "private",
+    allowOverwrite: true,
+    addRandomSuffix: false,
+    contentType: "application/json",
+  });
+}
+
 async function readLocalDb(): Promise<SpreadsheetDatabase> {
+  // Always prioritize persistent shared Vercel Blob on Vercel so Admin & Public stay 100% synced
+  if (isVercelBlobConfigured()) {
+    const blobDb = await readBlobDb();
+    if (blobDb) return blobDb;
+    const fresh = cloneStarter();
+    await writeBlobDb(fresh).catch(() => undefined);
+    return fresh;
+  }
+
   if (globalStore.__debtpayMemoryDb) {
     return globalStore.__debtpayMemoryDb;
   }
@@ -303,6 +350,12 @@ async function readLocalDb(): Promise<SpreadsheetDatabase> {
 
 async function writeLocalDb(db: SpreadsheetDatabase): Promise<void> {
   globalStore.__debtpayMemoryDb = db;
+
+  if (isVercelBlobConfigured()) {
+    await writeBlobDb(db);
+    return;
+  }
+
   const serialized = JSON.stringify(db, null, 2);
   for (const filePath of getLocalDbPaths()) {
     try {

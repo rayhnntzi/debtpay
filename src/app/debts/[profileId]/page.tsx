@@ -20,6 +20,7 @@ import { formatCurrency, formatDateTime, formatShortDate } from "@/lib/utils";
 import { uuidSchema } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 function pickDebtIcon(description: string) {
   const lower = description.toLowerCase();

@@ -3,6 +3,7 @@ import { HomeDirectory } from "@/components/public/HomeDirectory";
 import { getPublicPeopleSummary } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 export default async function HomePage() {
   const result = await getPublicPeopleSummary();
@@ -12,7 +13,6 @@ export default async function HomePage() {
       <HomeDirectory
         initialPeople={result.people}
         currencyCode={result.currency_code}
-        storageMode={result.storageMode}
         initialError={result.error}
       />
     </PublicShell>

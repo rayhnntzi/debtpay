@@ -12,7 +12,6 @@ import type { ProfileSummary } from "@/lib/types";
 interface HomeDirectoryProps {
   initialPeople: ProfileSummary[];
   currencyCode: string;
-  storageMode: "google_sheets" | "local_spreadsheet";
   initialError: string | null;
 }
 
@@ -26,7 +25,6 @@ const AVATAR_BG = [
 export function HomeDirectory({
   initialPeople,
   currencyCode,
-  storageMode,
   initialError,
 }: HomeDirectoryProps) {
   const [people, setPeople] = useState<ProfileSummary[]>(initialPeople);
@@ -60,7 +58,6 @@ export function HomeDirectory({
     <div className="flex flex-col gap-4">
       <InstallAppButton />
 
-      {/* Clean single-focus phone-style card: Just pick your name! */}
       <section className="app-shell-card p-5 sm:p-7 flex flex-col gap-5">
         <div className="flex flex-col items-center text-center gap-2">
           <div className="w-20 h-20 rounded-[26px] bg-surface-cream flex items-center justify-center">
@@ -74,7 +71,6 @@ export function HomeDirectory({
           </p>
         </div>
 
-        {/* Search input */}
         <div className="relative">
           <label htmlFor="people-search" className="sr-only">
             Cari nama kamu
@@ -123,7 +119,7 @@ export function HomeDirectory({
             </p>
             <p className="text-xs text-ink-soft">
               {people.length === 0
-                ? "Tambahkan nama dan rincian utang melalui menu Admin atau Spreadsheet."
+                ? "Tambahkan nama dan rincian utang melalui menu Admin."
                 : "Coba ketik kata kunci nama yang lain."}
             </p>
             {query ? (
@@ -196,13 +192,6 @@ export function HomeDirectory({
             })}
           </ul>
         )}
-
-        <p className="text-center text-[11px] font-medium text-ink-muted pt-1">
-          Database:{" "}
-          {storageMode === "google_sheets"
-            ? "Google Spreadsheet aktif"
-            : "Spreadsheet lokal aktif (bisa dihubungkan ke Google Sheets di .env)"}
-        </p>
       </section>
     </div>
   );
