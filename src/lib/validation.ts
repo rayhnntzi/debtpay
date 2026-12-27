@@ -71,7 +71,7 @@ export const ocrResultSchema = z
     detected_merchant: z.string().max(120).nullable().default(null),
     detected_reference: z.string().max(64).nullable().default(null),
     confidence: z.number().min(0).max(100).nullable().default(null),
-    scanned_at: z.string().max(50).optional(),
+    scanned_at: z.string().max(50).default(() => new Date().toISOString()),
   })
   .nullable()
   .optional();

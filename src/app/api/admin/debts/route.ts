@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth";
-import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { readSpreadsheetDb, sheetCreateDebt } from "@/lib/sheet-db";
 import { debtCreateSchema } from "@/lib/validation";
 import { sanitizeText, validateOrigin } from "@/lib/security";
 import { computeDebtStatus } from "@/lib/types";
@@ -11,29 +11,12 @@ export async function GET() {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
-  const db = createAdminSupabaseClient();
-  const [{ data: debts, error: dErr }, { data: payments }, { data: profiles }] =
-    await Promise.all([
-      db
-        .from("debts")
-        .select("id, profile_id, description, original_amount, due_date, created_at")
-        .order("created_at", { ascending: false }),
-      db.from("payments").select("debt_id, amount, status"),
-      db.from("profiles").select("id, full_name, is_active").order("full_name", { ascending: true }),
-    ]);
-
-  if (dErr) {
-    return NextResponse.json({ error: "Failed to load debts." }, { status: 500 });
-  }
-
-  const profileMap = new Map<string, { full_name: string; is_active: boolean }>();
-  for (const p of profiles || []) {
-    profileMap.set(p.id, { full_name: p.full_name, is_active: p.is_active });
-  }
-
+  const db = await readSpreadsheetDb();
+  const profileMap = new Map(db.profiles.map((p) => [p.id, p]));
   const approvedByDebt = new Map<string, number>();
   const pendingByDebt = new Map<string, number>();
-  for (const pay of payments || []) {
+
+  for (const pay of db.payments) {
     const amt = Number(pay.amount) || 0;
     if (pay.status === "APPROVED") {
       approvedByDebt.set(pay.debt_id, (approvedByDebt.get(pay.debt_id) || 0) + amt);
@@ -42,7 +25,7 @@ export async function GET() {
     }
   }
 
-  const enriched = (debts || []).map((d) => {
+  const enriched = db.debts.map((d) => {
     const orig = Number(d.original_amount) || 0;
     const app = approvedByDebt.get(d.id) || 0;
     const pend = pendingByDebt.get(d.id) || 0;
@@ -59,7 +42,14 @@ export async function GET() {
     };
   });
 
-  return NextResponse.json({ debts: enriched, profiles: profiles || [] });
+  return NextResponse.json({
+    debts: enriched,
+    profiles: db.profiles.map((p) => ({
+      id: p.id,
+      full_name: p.full_name,
+      is_active: p.is_active,
+    })),
+  });
 }
 
 export async function POST(req: NextRequest) {
@@ -92,21 +82,18 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const db = createAdminSupabaseClient();
-  const { data, error } = await db
-    .from("debts")
-    .insert({
+  try {
+    const debt = await sheetCreateDebt({
       profile_id: parsed.data.profile_id,
       description: parsed.data.description,
       original_amount: parsed.data.original_amount,
       due_date: parsed.data.due_date ?? null,
-    })
-    .select("*")
-    .single();
-
-  if (error) {
-    return NextResponse.json({ error: "Could not create debt. Ensure the person exists." }, { status: 500 });
+    });
+    return NextResponse.json({ debt }, { status: 201 });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Could not create debt." },
+      { status: 400 }
+    );
   }
-
-  return NextResponse.json({ debt: data }, { status: 201 });
 }

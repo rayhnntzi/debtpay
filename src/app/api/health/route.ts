@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
-import { isSupabaseAdminConfigured, isSupabaseEnvConfigured } from "@/lib/supabase/server";
+import { getStorageMode } from "@/lib/sheet-db";
 
 export async function GET() {
   return NextResponse.json({
     ok: true,
     service: "DebtPay",
-    supabase_configured: isSupabaseEnvConfigured() && isSupabaseAdminConfigured(),
+    storage_mode: getStorageMode(),
     timestamp: new Date().toISOString(),
   });
 }

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth";
-import { createAdminSupabaseClient } from "@/lib/supabase/admin";
-import { profileInputSchema, uuidSchema } from "@/lib/validation";
+import { sheetDeleteProfile, sheetUpdateProfile } from "@/lib/sheet-db";
+import { uuidSchema } from "@/lib/validation";
 import { sanitizeText, validateOrigin } from "@/lib/security";
 
 export async function PATCH(
@@ -29,7 +29,7 @@ export async function PATCH(
     return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   }
 
-  const updates: Record<string, unknown> = {};
+  const updates: { full_name?: string; phone?: string | null; is_active?: boolean } = {};
   if (typeof body.full_name === "string") {
     const clean = sanitizeText(body.full_name, 120);
     if (clean.length < 2) {
@@ -37,38 +37,12 @@ export async function PATCH(
     }
     updates.full_name = clean;
   }
-  if (body.phone !== undefined) {
-    updates.phone = sanitizeText(body.phone, 30) || null;
-  }
-  if (typeof body.is_active === "boolean") {
-    updates.is_active = body.is_active;
-  }
+  if (body.phone !== undefined) updates.phone = sanitizeText(body.phone, 30) || null;
+  if (typeof body.is_active === "boolean") updates.is_active = body.is_active;
 
-  if (Object.keys(updates).length === 0) {
-    return NextResponse.json({ error: "No valid fields to update." }, { status: 400 });
-  }
-
-  const db = createAdminSupabaseClient();
-  const parsed = profileInputSchema.partial().safeParse(updates);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || "Invalid values." },
-      { status: 400 }
-    );
-  }
-
-  const { data, error } = await db
-    .from("profiles")
-    .update(updates)
-    .eq("id", idCheck.data)
-    .select("*")
-    .maybeSingle();
-
-  if (error || !data) {
-    return NextResponse.json({ error: "Could not update person." }, { status: 500 });
-  }
-
-  return NextResponse.json({ person: data });
+  const person = await sheetUpdateProfile(idCheck.data, updates);
+  if (!person) return NextResponse.json({ error: "Person not found." }, { status: 404 });
+  return NextResponse.json({ person });
 }
 
 export async function DELETE(
@@ -89,11 +63,6 @@ export async function DELETE(
     return NextResponse.json({ error: "Invalid person ID." }, { status: 400 });
   }
 
-  const db = createAdminSupabaseClient();
-  const { error } = await db.from("profiles").delete().eq("id", idCheck.data);
-  if (error) {
-    return NextResponse.json({ error: "Failed to delete person." }, { status: 500 });
-  }
-
+  await sheetDeleteProfile(idCheck.data);
   return NextResponse.json({ ok: true });
 }

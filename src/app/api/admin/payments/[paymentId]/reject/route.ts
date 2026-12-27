@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth";
-import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { sheetRejectPayment } from "@/lib/sheet-db";
 import { rejectPaymentSchema, uuidSchema } from "@/lib/validation";
 import { sanitizeText, validateOrigin } from "@/lib/security";
 
@@ -32,25 +32,20 @@ export async function POST(
   const parsed = rejectPaymentSchema.safeParse({
     rejection_note: sanitizeText(body.rejection_note, 500),
   });
-
   if (!parsed.success) {
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || "Rejection note is required." },
+      { error: parsed.error.issues[0]?.message || "Alasan penolakan wajib diisi." },
       { status: 400 }
     );
   }
 
-  const db = createAdminSupabaseClient();
-  const { data, error } = await db.rpc("reject_payment", {
-    p_payment_id: idCheck.data,
-    p_admin_id: auth.user.id,
-    p_rejection_note: parsed.data.rejection_note,
-  });
-
-  if (error) {
-    const cleanMsg = error.message.replace(/^[A-Z_]+:\s*/, "");
-    return NextResponse.json({ error: cleanMsg }, { status: 409 });
+  try {
+    const result = await sheetRejectPayment(idCheck.data, auth.user.id, parsed.data.rejection_note);
+    return NextResponse.json({ ok: true, result });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Rejection failed." },
+      { status: 409 }
+    );
   }
-
-  return NextResponse.json({ ok: true, result: data });
 }

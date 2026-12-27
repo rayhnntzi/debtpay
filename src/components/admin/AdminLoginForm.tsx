@@ -4,13 +4,11 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { AlertCircle, Loader2, Lock } from "lucide-react";
-import { createClient, isSupabaseClientConfigured } from "@/lib/supabase/client";
 import { Logo } from "@/components/ui/Logo";
 
 export function AdminLoginForm({ nextPath }: { nextPath: string }) {
   const router = useRouter();
-  const configured = isSupabaseClientConfigured();
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState("admin@debtpay.local");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -18,72 +16,42 @@ export function AdminLoginForm({ nextPath }: { nextPath: string }) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-
-    if (!configured) {
-      setError("Supabase environment variables are not configured yet.");
-      return;
-    }
-
     setLoading(true);
     try {
-      const supabase = createClient();
-      const { error: signInErr } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
+      const res = await fetch("/api/admin/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim(), password }),
       });
-
-      if (signInErr) {
-        setError(signInErr.message || "Invalid email or password.");
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(json.error || "Email atau password salah.");
         return;
       }
-
-      // Check admin_users allow-list via server API
-      const checkRes = await fetch("/api/admin/dashboard", { cache: "no-store" });
-      if (!checkRes.ok) {
-        const json = await checkRes.json().catch(() => ({}));
-        await supabase.auth.signOut();
-        setError(
-          json.error ||
-            "Signed in, but this user is not listed in public.admin_users."
-        );
-        return;
-      }
-
       router.push(nextPath.startsWith("/admin") ? nextPath : "/admin");
       router.refresh();
     } catch {
-      setError("Unable to reach authentication service. Check your connection.");
+      setError("Gagal terhubung ke server.");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-skycanvas px-4 py-8 flex items-center justify-center">
-      <div className="app-shell-card w-full max-w-[440px] p-7 sm:p-9 flex flex-col gap-6">
+    <div className="min-h-[100dvh] bg-skycanvas px-4 py-8 flex items-center justify-center">
+      <div className="app-shell-card w-full max-w-[430px] p-7 sm:p-9 flex flex-col gap-6">
         <div className="flex flex-col items-center text-center gap-2">
           <Logo />
           <h1 className="font-display font-bold text-2xl text-ink mt-2">Admin Sign In</h1>
           <p className="text-sm text-ink-soft">
-            Authorized access only. Public users do not need an account to view debts or submit payment proofs.
+            Kelola daftar nama, rincian utang, verifikasi bukti QRIS, dan export Spreadsheet.
           </p>
         </div>
-
-        {!configured && (
-          <div className="rounded-2xl bg-surface-cream p-4 text-xs text-ink-soft leading-relaxed">
-            <p className="font-bold text-ink">Setup required</p>
-            <p className="mt-1">
-              Set <code className="bg-white px-1 rounded">NEXT_PUBLIC_SUPABASE_URL</code>,{" "}
-              <code className="bg-white px-1 rounded">NEXT_PUBLIC_SUPABASE_ANON_KEY</code>, and{" "}
-              <code className="bg-white px-1 rounded">SUPABASE_SERVICE_ROLE_KEY</code> in <code className="bg-white px-1 rounded">.env.local</code>, then add your Auth user UUID to <code className="bg-white px-1 rounded">public.admin_users</code>.
-            </p>
-          </div>
-        )}
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
             <label htmlFor="admin-email" className="text-sm font-bold text-ink">
-              Email address
+              Email admin
             </label>
             <input
               id="admin-email"
@@ -92,7 +60,7 @@ export function AdminLoginForm({ nextPath }: { nextPath: string }) {
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="admin@example.com"
+              placeholder="admin@debtpay.local"
               className="input-field"
             />
           </div>
@@ -108,7 +76,7 @@ export function AdminLoginForm({ nextPath }: { nextPath: string }) {
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Enter password"
+              placeholder="Masukkan password admin"
               className="input-field"
             />
           </div>
@@ -120,24 +88,31 @@ export function AdminLoginForm({ nextPath }: { nextPath: string }) {
             </div>
           )}
 
-          <button type="submit" disabled={loading || !configured} className="btn-primary w-full mt-1">
+          <button type="submit" disabled={loading} className="btn-primary w-full mt-1">
             {loading ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                <span>Signing In...</span>
+                <span>Masuk...</span>
               </>
             ) : (
               <>
                 <Lock className="w-4 h-4" aria-hidden="true" />
-                <span>Sign In to Admin</span>
+                <span>Masuk Admin</span>
               </>
             )}
           </button>
         </form>
 
+        <div className="rounded-2xl bg-surface-warm px-4 py-3 text-xs text-ink-soft leading-relaxed">
+          Default lokal: <code className="font-semibold text-ink">admin@debtpay.local</code> /{" "}
+          <code className="font-semibold text-ink">debtpay123</code>. Ganti lewat environment variable{" "}
+          <code className="font-semibold text-ink">ADMIN_EMAIL</code> &amp;{" "}
+          <code className="font-semibold text-ink">ADMIN_PASSWORD</code> di Vercel.
+        </div>
+
         <div className="text-center">
           <Link href="/" className="text-sm font-semibold text-ink-soft hover:text-ink hover:underline">
-            Back to public debt list
+            Kembali ke daftar nama
           </Link>
         </div>
       </div>

@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth";
-import { createAdminSupabaseClient } from "@/lib/supabase/admin";
-import { getPublicSettings } from "@/lib/data";
+import { getStorageMode, readSpreadsheetDb } from "@/lib/sheet-db";
 
 export async function GET() {
   const auth = await requireAdmin();
@@ -9,21 +8,11 @@ export async function GET() {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
-  const db = createAdminSupabaseClient();
-  const [{ data: debts }, { data: payments }, settingsRes] = await Promise.all([
-    db.from("debts").select("id, original_amount"),
-    db
-      .from("payments")
-      .select(
-        "id, transaction_code, debt_id, amount, status, created_at, verified_at, source_method, debts(description, profiles(full_name))"
-      )
-      .order("created_at", { ascending: false }),
-    getPublicSettings(),
-  ]);
+  const db = await readSpreadsheetDb();
+  const profileMap = new Map(db.profiles.map((p) => [p.id, p.full_name]));
+  const debtMap = new Map(db.debts.map((d) => [d.id, d]));
 
-  let totalDebt = 0;
-  for (const d of debts || []) totalDebt += Number(d.original_amount) || 0;
-
+  const totalDebt = db.debts.reduce((acc, d) => acc + (Number(d.original_amount) || 0), 0);
   let totalApproved = 0;
   let totalPendingAmount = 0;
   let pendingCount = 0;
@@ -34,8 +23,6 @@ export async function GET() {
     string,
     { date: string; approved: number; pending: number; rejected: number }
   >();
-
-  // Prepare last 14 days so the chart always has real chronological axes
   const now = new Date();
   for (let i = 13; i >= 0; i--) {
     const dt = new Date(now);
@@ -49,11 +36,13 @@ export async function GET() {
     });
   }
 
-  for (const p of payments || []) {
-    const amt = Number(p.amount) || 0;
-    const dayKey = (p.created_at || "").slice(0, 10);
-    const bucket = dailyBuckets.get(dayKey);
+  const sortedPayments = [...db.payments].sort(
+    (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+  );
 
+  for (const p of sortedPayments) {
+    const amt = Number(p.amount) || 0;
+    const bucket = dailyBuckets.get((p.created_at || "").slice(0, 10));
     if (p.status === "APPROVED") {
       totalApproved += amt;
       approvedCount += 1;
@@ -68,9 +57,8 @@ export async function GET() {
     }
   }
 
-  const latestTransactions = (payments || []).slice(0, 8).map((p) => {
-    const debt = Array.isArray(p.debts) ? p.debts[0] : p.debts;
-    const profile = debt ? (Array.isArray(debt.profiles) ? debt.profiles[0] : debt.profiles) : null;
+  const latestTransactions = sortedPayments.slice(0, 8).map((p) => {
+    const debt = debtMap.get(p.debt_id);
     return {
       id: p.id,
       transaction_code: p.transaction_code,
@@ -78,13 +66,14 @@ export async function GET() {
       status: p.status,
       source_method: p.source_method,
       created_at: p.created_at,
-      profile_name: profile?.full_name || "Unknown",
-      debt_description: debt?.description || "Debt item",
+      profile_name: debt ? profileMap.get(debt.profile_id) || "Unknown" : "Unknown",
+      debt_description: debt?.description || "Pembayaran",
     };
   });
 
   return NextResponse.json({
-    currency_code: settingsRes.settings.currency_code,
+    storage_mode: getStorageMode(),
+    currency_code: db.settings.currency_code || "IDR",
     totals: {
       total_debt: totalDebt,
       total_approved: totalApproved,

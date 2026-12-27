@@ -9,45 +9,33 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        // Exact sampled cute mascot palette from reference
-        skycanvas: "#BCE5F7",
-        skybright: "#73D4FF",
-        lavender: "#A39BF7",
-        meadow: {
-          DEFAULT: "#8BAE36",
-          light: "#BBDB6E",
-          deep: "#5A791B",
-        },
-        warmorange: {
-          DEFAULT: "#E26C2C",
-          soft: "#FFF1E5",
-        },
+        // Exact sampled Koby reference palette
+        skycanvas: "#CBE5FE",
         ink: {
-          DEFAULT: "#1F2226",
-          soft: "#555B63",
-          muted: "#6F7680",
+          DEFAULT: "#18181A",
+          soft: "#55575C",
+          muted: "#74777E",
         },
         surface: {
-          DEFAULT: "#FFFDFB",
-          creamCard: "#FFF8F5",
-          warm: "#F7F4F1",
-          pill: "#F3ECE6",
-          tile: "#FFFBF7",
+          DEFAULT: "#FFFFFF",
+          warm: "#F6F5F6",
+          pill: "#F1F2F7",
+          tile: "#F9F9FB",
           cream: "#EAEAC4",
-          creamSoft: "#FFF4E8",
-          creamBorder: "#F3C7A3",
+          creamSoft: "#FEFFF1",
+          creamBorder: "#DFE1AE",
         },
         paid: {
-          DEFAULT: "#8BAE36",
-          dark: "#4E7418",
-          deep: "#385610",
-          ring: "#67D1FF",
-          track: "#E7F0D3",
-          soft: "#EEF6DF",
+          DEFAULT: "#4FB061",
+          dark: "#237836",
+          deep: "#1B602B",
+          ring: "#BDD7C2",
+          track: "#F3F1F2",
+          soft: "#EBF7ED",
         },
         pending: {
-          DEFAULT: "#A05514",
-          soft: "#FFF3E0",
+          DEFAULT: "#9A5B00",
+          soft: "#FFF4DC",
         },
         rejected: {
           DEFAULT: "#BA2D26",
@@ -65,9 +53,8 @@ const config: Config = {
         row: "20px",
       },
       boxShadow: {
-        shell: "0 20px 50px rgba(31, 48, 66, 0.09), 0 1px 2px rgba(31, 48, 66, 0.04)",
-        card: "0 8px 22px rgba(31, 48, 66, 0.07)",
-        bubble: "0 6px 0 rgba(31, 68, 92, 0.14)",
+        shell: "0 20px 50px rgba(24, 24, 26, 0.08), 0 1px 2px rgba(24, 24, 26, 0.04)",
+        card: "0 8px 24px rgba(24, 24, 26, 0.05)",
       },
     },
   },

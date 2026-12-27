@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth";
-import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { sheetApprovePayment } from "@/lib/sheet-db";
 import { approvePaymentSchema, uuidSchema } from "@/lib/validation";
 import { validateOrigin } from "@/lib/security";
 
@@ -31,17 +31,13 @@ export async function POST(
     notes = undefined;
   }
 
-  const db = createAdminSupabaseClient();
-  const { data, error } = await db.rpc("approve_payment", {
-    p_payment_id: idCheck.data,
-    p_admin_id: auth.user.id,
-    p_notes: notes || null,
-  });
-
-  if (error) {
-    const cleanMsg = error.message.replace(/^[A-Z_]+:\s*/, "");
-    return NextResponse.json({ error: cleanMsg }, { status: 409 });
+  try {
+    const result = await sheetApprovePayment(idCheck.data, auth.user.id, notes);
+    return NextResponse.json({ ok: true, result });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Approval failed." },
+      { status: 409 }
+    );
   }
-
-  return NextResponse.json({ ok: true, result: data });
 }

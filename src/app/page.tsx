@@ -8,11 +8,11 @@ export default async function HomePage() {
   const result = await getPublicPeopleSummary();
 
   return (
-    <PublicShell>
+    <PublicShell maxWidthClass="max-w-[500px]">
       <HomeDirectory
         initialPeople={result.people}
         currencyCode={result.currency_code}
-        configured={result.configured}
+        storageMode={result.storageMode}
         initialError={result.error}
       />
     </PublicShell>

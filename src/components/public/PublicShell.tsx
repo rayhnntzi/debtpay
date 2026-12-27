@@ -98,15 +98,10 @@ export function PublicShell({
         </main>
 
         <footer className="no-print hidden md:flex items-center justify-between px-2 pt-1 text-xs font-semibold text-ink-soft/90">
-          <span>DebtPay static QRIS debt tracker</span>
-          <div className="flex items-center gap-4">
-            <Link href="/demo" className="text-ink hover:underline">
-              Interactive Preview
-            </Link>
-            <Link href="/status" className="text-ink hover:underline">
-              Track Transaction ID
-            </Link>
-          </div>
+          <span>DebtPay static QRIS debt tracker (Spreadsheet DB)</span>
+          <Link href="/status" className="text-ink hover:underline">
+            Track Transaction ID
+          </Link>
         </footer>
       </div>
 

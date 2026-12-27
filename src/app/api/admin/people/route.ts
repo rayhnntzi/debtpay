@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth";
-import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { readSpreadsheetDb, sheetCreateProfile } from "@/lib/sheet-db";
 import { profileInputSchema } from "@/lib/validation";
 import { sanitizeText, validateOrigin } from "@/lib/security";
 
@@ -10,25 +10,14 @@ export async function GET() {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
-  const db = createAdminSupabaseClient();
-  const [{ data: profiles, error: pErr }, { data: debts }, { data: payments }] =
-    await Promise.all([
-      db.from("profiles").select("*").order("created_at", { ascending: false }),
-      db.from("debts").select("id, profile_id, original_amount"),
-      db.from("payments").select("debt_id, amount, status"),
-    ]);
-
-  if (pErr) {
-    return NextResponse.json({ error: "Failed to load people." }, { status: 500 });
-  }
-
+  const db = await readSpreadsheetDb();
   const debtToProfile = new Map<string, string>();
   const agg = new Map<string, { debts: number; original: number; approved: number; pending: number }>();
 
-  for (const p of profiles || []) {
+  for (const p of db.profiles) {
     agg.set(p.id, { debts: 0, original: 0, approved: 0, pending: 0 });
   }
-  for (const d of debts || []) {
+  for (const d of db.debts) {
     debtToProfile.set(d.id, d.profile_id);
     const entry = agg.get(d.profile_id);
     if (entry) {
@@ -36,7 +25,7 @@ export async function GET() {
       entry.original += Number(d.original_amount) || 0;
     }
   }
-  for (const pay of payments || []) {
+  for (const pay of db.payments) {
     const pid = debtToProfile.get(pay.debt_id);
     if (!pid) continue;
     const entry = agg.get(pid);
@@ -45,7 +34,7 @@ export async function GET() {
     if (pay.status === "PENDING") entry.pending += Number(pay.amount) || 0;
   }
 
-  const enriched = (profiles || []).map((p) => {
+  const enriched = db.profiles.map((p) => {
     const a = agg.get(p.id) || { debts: 0, original: 0, approved: 0, pending: 0 };
     return {
       ...p,
@@ -89,20 +78,9 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const db = createAdminSupabaseClient();
-  const { data, error } = await db
-    .from("profiles")
-    .insert({
-      full_name: parsed.data.full_name,
-      phone: parsed.data.phone ?? null,
-      is_active: true,
-    })
-    .select("*")
-    .single();
-
-  if (error) {
-    return NextResponse.json({ error: "Failed to create person." }, { status: 500 });
-  }
-
-  return NextResponse.json({ person: data }, { status: 201 });
+  const person = await sheetCreateProfile({
+    full_name: parsed.data.full_name,
+    phone: parsed.data.phone ?? null,
+  });
+  return NextResponse.json({ person }, { status: 201 });
 }

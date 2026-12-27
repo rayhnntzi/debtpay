@@ -151,10 +151,11 @@ export async function validateUploadedFile(
 }
 
 function getTicketSecret(): string {
-  const secret = process.env.SHARE_TICKET_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!secret) {
-    throw new Error("Missing server secret for share-target tickets.");
-  }
+  const secret =
+    process.env.SHARE_TICKET_SECRET ||
+    process.env.GOOGLE_SHEETS_API_SECRET ||
+    process.env.ADMIN_SESSION_SECRET ||
+    "debtpay-local-ticket-secret";
   return crypto.createHash("sha256").update(`debtpay-ticket:${secret}`).digest("hex");
 }
 

@@ -1,10 +1,5 @@
-import { PublicShell } from "@/components/public/PublicShell";
-import { ReferenceDemoShowcase } from "@/components/public/ReferenceDemoShowcase";
+import { redirect } from "next/navigation";
 
-export default function DemoShowcasePage() {
-  return (
-    <PublicShell maxWidthClass="max-w-[1180px]">
-      <ReferenceDemoShowcase />
-    </PublicShell>
-  );
+export default function DemoRedirectPage() {
+  redirect("/");
 }

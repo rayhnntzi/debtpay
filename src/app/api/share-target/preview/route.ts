@@ -1,13 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createAdminSupabaseClient } from "@/lib/supabase/admin";
-import { isBackendReady } from "@/lib/data";
+import fs from "fs/promises";
+import path from "path";
 import { verifyShareTicket } from "@/lib/security";
 
 export async function GET(req: NextRequest) {
-  if (!isBackendReady()) {
-    return NextResponse.json({ error: "Backend not configured." }, { status: 503 });
-  }
-
   const token = req.nextUrl.searchParams.get("ticket") || "";
   const mode = req.nextUrl.searchParams.get("mode") || "meta";
   const payload = verifyShareTicket(token);
@@ -26,22 +22,18 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  const db = createAdminSupabaseClient();
-  const { data, error } = await db.storage
-    .from("payment-proofs")
-    .download(payload.storagePath);
-
-  if (error || !data) {
+  try {
+    const fileId = path.basename(payload.storagePath);
+    const bytes = await fs.readFile(path.join("/tmp", "debtpay-shared-inbox", fileId));
+    return new NextResponse(bytes, {
+      status: 200,
+      headers: {
+        "Content-Type": payload.mime,
+        "Cache-Control": "no-store",
+        "Content-Disposition": "inline",
+      },
+    });
+  } catch {
     return NextResponse.json({ error: "Shared file no longer available." }, { status: 404 });
   }
-
-  const bytes = await data.arrayBuffer();
-  return new NextResponse(bytes, {
-    status: 200,
-    headers: {
-      "Content-Type": payload.mime,
-      "Cache-Control": "no-store",
-      "Content-Disposition": "inline",
-    },
-  });
 }

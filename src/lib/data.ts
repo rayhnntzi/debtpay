@@ -1,6 +1,5 @@
 import "server-only";
-import { createAdminSupabaseClient } from "@/lib/supabase/admin";
-import { isSupabaseAdminConfigured, isSupabaseEnvConfigured } from "@/lib/supabase/server";
+import { getStorageMode, readSpreadsheetDb } from "@/lib/sheet-db";
 import {
   computeDebtStatus,
   type AdminSettings,
@@ -10,93 +9,39 @@ import {
   type PublicProfileDetail,
 } from "@/lib/types";
 
-export const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
-  id: "default",
-  qris_image_url: "/qris-default.jpg",
-  merchant_name: "RAYHAN ATHIYYA ALFARIZI, AHLI CHIROPRACTIC",
-  nmid: "ID1025455994695",
-  payment_instructions:
-    "1. Open your mobile banking or e-wallet app.\n2. Choose Scan QR / QRIS and scan the code shown above.\n3. Enter the exact payment amount manually (this is a static QRIS).\n4. Verify the payee name matches before paying.\n5. Share or upload the transaction receipt to DebtPay as proof.",
-  currency_code: "IDR",
-  updated_at: new Date(0).toISOString(),
-};
-
 export function isBackendReady(): boolean {
-  return isSupabaseEnvConfigured() && isSupabaseAdminConfigured();
+  return true;
 }
 
 export async function getPublicSettings(): Promise<{
   configured: boolean;
+  storageMode: "google_sheets" | "local_spreadsheet";
   settings: AdminSettings;
 }> {
-  if (!isBackendReady()) {
-    return { configured: false, settings: DEFAULT_ADMIN_SETTINGS };
-  }
-
-  try {
-    const db = createAdminSupabaseClient();
-    const { data, error } = await db
-      .from("admin_settings")
-      .select("id, qris_image_url, merchant_name, nmid, payment_instructions, currency_code, updated_at")
-      .order("updated_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    if (error || !data) {
-      return { configured: true, settings: DEFAULT_ADMIN_SETTINGS };
-    }
-
-    return {
-      configured: true,
-      settings: {
-        ...data,
-        qris_image_url: data.qris_image_url || "/qris-default.jpg",
-        currency_code: data.currency_code === "USD" ? "USD" : "IDR",
-      } as AdminSettings,
-    };
-  } catch {
-    return { configured: false, settings: DEFAULT_ADMIN_SETTINGS };
-  }
+  const db = await readSpreadsheetDb();
+  return {
+    configured: true,
+    storageMode: getStorageMode(),
+    settings: {
+      ...db.settings,
+      qris_image_url: db.settings.qris_image_url || "/qris-default.jpg",
+      currency_code: db.settings.currency_code === "USD" ? "USD" : "IDR",
+    },
+  };
 }
 
 export async function getPublicPeopleSummary(search?: string): Promise<{
   configured: boolean;
+  storageMode: "google_sheets" | "local_spreadsheet";
   error: string | null;
   currency_code: string;
   people: ProfileSummary[];
 }> {
-  if (!isBackendReady()) {
-    return {
-      configured: false,
-      error: null,
-      currency_code: "IDR",
-      people: [],
-    };
-  }
-
   try {
-    const db = createAdminSupabaseClient();
-
-    const [{ data: profiles, error: pErr }, { data: debts, error: dErr }, { data: payments, error: payErr }, settingsRes] =
-      await Promise.all([
-        db
-          .from("profiles")
-          .select("id, full_name, is_active, created_at")
-          .eq("is_active", true)
-          .order("full_name", { ascending: true }),
-        db.from("debts").select("id, profile_id, original_amount"),
-        db.from("payments").select("debt_id, amount, status"),
-        getPublicSettings(),
-      ]);
-
-    if (pErr || dErr || payErr) {
-      return {
-        configured: true,
-        error: "Unable to load debt records right now. Check that SQL migrations have been executed.",
-        currency_code: settingsRes.settings.currency_code,
-        people: [],
-      };
-    }
+    const db = await readSpreadsheetDb();
+    const activeProfiles = db.profiles
+      .filter((p) => p.is_active)
+      .sort((a, b) => a.full_name.localeCompare(b.full_name));
 
     const debtToProfile = new Map<string, string>();
     const totalsByProfile = new Map<
@@ -104,11 +49,11 @@ export async function getPublicPeopleSummary(search?: string): Promise<{
       { debtCount: number; original: number; approved: number; pending: number }
     >();
 
-    for (const p of profiles || []) {
+    for (const p of activeProfiles) {
       totalsByProfile.set(p.id, { debtCount: 0, original: 0, approved: 0, pending: 0 });
     }
 
-    for (const d of debts || []) {
+    for (const d of db.debts) {
       debtToProfile.set(d.id, d.profile_id);
       const entry = totalsByProfile.get(d.profile_id);
       if (entry) {
@@ -117,7 +62,7 @@ export async function getPublicPeopleSummary(search?: string): Promise<{
       }
     }
 
-    for (const pay of payments || []) {
+    for (const pay of db.payments) {
       const profileId = debtToProfile.get(pay.debt_id);
       if (!profileId) continue;
       const entry = totalsByProfile.get(profileId);
@@ -127,8 +72,7 @@ export async function getPublicPeopleSummary(search?: string): Promise<{
     }
 
     const query = (search || "").trim().toLowerCase();
-
-    const people: ProfileSummary[] = (profiles || [])
+    const people: ProfileSummary[] = activeProfiles
       .filter((p) => (!query ? true : p.full_name.toLowerCase().includes(query)))
       .map((p) => {
         const agg = totalsByProfile.get(p.id) || {
@@ -160,80 +104,45 @@ export async function getPublicPeopleSummary(search?: string): Promise<{
 
     return {
       configured: true,
+      storageMode: getStorageMode(),
       error: null,
-      currency_code: settingsRes.settings.currency_code,
+      currency_code: db.settings.currency_code || "IDR",
       people,
     };
   } catch {
     return {
       configured: true,
-      error: "Unexpected error while loading debt records.",
+      storageMode: getStorageMode(),
+      error: "Unable to read spreadsheet data right now.",
       currency_code: "IDR",
       people: [],
     };
   }
 }
 
-export async function getPublicProfileDetail(
-  profileId: string
-): Promise<{ configured: boolean; data: PublicProfileDetail | null; error: string | null }> {
-  if (!isBackendReady()) {
-    return { configured: false, data: null, error: null };
-  }
-
+export async function getPublicProfileDetail(profileId: string): Promise<{
+  configured: boolean;
+  data: PublicProfileDetail | null;
+  error: string | null;
+}> {
   try {
-    const db = createAdminSupabaseClient();
-    const [{ data: profile, error: pErr }, { data: debts, error: dErr }, settingsRes] =
-      await Promise.all([
-        db
-          .from("profiles")
-          .select("id, full_name, is_active, created_at")
-          .eq("id", profileId)
-          .eq("is_active", true)
-          .maybeSingle(),
-        db
-          .from("debts")
-          .select("id, profile_id, description, original_amount, due_date, created_at")
-          .eq("profile_id", profileId)
-          .order("created_at", { ascending: false }),
-        getPublicSettings(),
-      ]);
-
-    if (pErr || dErr) {
-      return { configured: true, data: null, error: "Could not load debt details." };
-    }
+    const db = await readSpreadsheetDb();
+    const profile = db.profiles.find((p) => p.id === profileId && p.is_active);
     if (!profile) {
-      return { configured: true, data: null, error: "Person not found." };
+      return { configured: true, data: null, error: "Nama tidak ditemukan." };
     }
 
-    const debtIds = (debts || []).map((d) => d.id);
-    const debtDescMap = new Map<string, string>();
-    for (const d of debts || []) debtDescMap.set(d.id, d.description);
+    const debts = db.debts
+      .filter((d) => d.profile_id === profileId)
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
-    let rawPayments: Array<{
-      id: string;
-      debt_id: string;
-      transaction_code: string;
-      amount: number;
-      proof_type: string;
-      source_method: string;
-      status: string;
-      rejection_note: string | null;
-      created_at: string;
-      verified_at: string | null;
-    }> = [];
+    const debtIdSet = new Set(debts.map((d) => d.id));
+    const debtDescMap = new Map(debts.map((d) => [d.id, d.description]));
 
-    if (debtIds.length > 0) {
-      // Strictly omit proof_url from public responses!
-      const { data: payData } = await db
-        .from("payments")
-        .select(
-          "id, debt_id, transaction_code, amount, proof_type, source_method, status, rejection_note, created_at, verified_at"
-        )
-        .in("debt_id", debtIds)
-        .order("created_at", { ascending: false });
-      rawPayments = payData || [];
-    }
+    // Strictly omit proof_url from public responses!
+    const rawPayments = db.payments
+      .filter((pay) => debtIdSet.has(pay.debt_id))
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
     const approvedByDebt = new Map<string, number>();
     const pendingByDebt = new Map<string, number>();
@@ -250,7 +159,7 @@ export async function getPublicProfileDetail(
     let approvedTotal = 0;
     let pendingTotal = 0;
 
-    const debtItems: PublicDebtItem[] = (debts || []).map((d) => {
+    const debtItems: PublicDebtItem[] = debts.map((d) => {
       const orig = Number(d.original_amount) || 0;
       const app = approvedByDebt.get(d.id) || 0;
       const pend = pendingByDebt.get(d.id) || 0;
@@ -276,12 +185,12 @@ export async function getPublicProfileDetail(
     const payments: PublicPaymentRecord[] = rawPayments.map((pay) => ({
       id: pay.id,
       debt_id: pay.debt_id,
-      debt_description: debtDescMap.get(pay.debt_id) || "Debt item",
+      debt_description: debtDescMap.get(pay.debt_id) || "Pembayaran",
       transaction_code: pay.transaction_code,
       amount: Number(pay.amount) || 0,
       proof_type: pay.proof_type,
-      source_method: pay.source_method === "share_target" ? "share_target" : "manual",
-      status: pay.status as PublicPaymentRecord["status"],
+      source_method: pay.source_method,
+      status: pay.status,
       rejection_note: pay.rejection_note,
       created_at: pay.created_at,
       verified_at: pay.verified_at,
@@ -296,7 +205,12 @@ export async function getPublicProfileDetail(
       configured: true,
       error: null,
       data: {
-        profile,
+        profile: {
+          id: profile.id,
+          full_name: profile.full_name,
+          is_active: profile.is_active,
+          created_at: profile.created_at,
+        },
         totals: {
           original_total: originalTotal,
           approved_total: approvedTotal,
@@ -308,11 +222,11 @@ export async function getPublicProfileDetail(
         },
         debts: debtItems,
         payments,
-        currency_code: settingsRes.settings.currency_code,
+        currency_code: db.settings.currency_code || "IDR",
       },
     };
   } catch {
-    return { configured: true, data: null, error: "Unexpected error loading profile." };
+    return { configured: true, data: null, error: "Gagal memuat detail utang." };
   }
 }
 
@@ -325,41 +239,20 @@ export async function getPublicDebtSummary(debtId: string): Promise<{
     settings: AdminSettings;
   } | null;
 }> {
-  if (!isBackendReady()) {
-    return { configured: false, error: null, data: null };
-  }
-
   try {
-    const db = createAdminSupabaseClient();
-    const [{ data: debt, error: dErr }, settingsRes] = await Promise.all([
-      db
-        .from("debts")
-        .select("id, profile_id, description, original_amount, due_date, created_at, profiles(id, full_name, is_active)")
-        .eq("id", debtId)
-        .maybeSingle(),
-      getPublicSettings(),
-    ]);
+    const db = await readSpreadsheetDb();
+    const debt = db.debts.find((d) => d.id === debtId);
+    if (!debt) return { configured: true, error: "Utang tidak ditemukan.", data: null };
 
-    if (dErr || !debt) {
-      return { configured: true, error: "Debt record not found.", data: null };
-    }
-
-    const joinedProfile = Array.isArray(debt.profiles) ? debt.profiles[0] : debt.profiles;
-    if (!joinedProfile || !joinedProfile.is_active) {
-      return { configured: true, error: "This profile is inactive.", data: null };
-    }
-
-    const { data: payments } = await db
-      .from("payments")
-      .select("amount, status")
-      .eq("debt_id", debtId);
+    const profile = db.profiles.find((p) => p.id === debt.profile_id && p.is_active);
+    if (!profile) return { configured: true, error: "Profil tidak aktif.", data: null };
 
     let approved = 0;
     let pending = 0;
-    for (const pay of payments || []) {
-      const amt = Number(pay.amount) || 0;
-      if (pay.status === "APPROVED") approved += amt;
-      if (pay.status === "PENDING") pending += amt;
+    for (const pay of db.payments) {
+      if (pay.debt_id !== debtId) continue;
+      if (pay.status === "APPROVED") approved += Number(pay.amount) || 0;
+      if (pay.status === "PENDING") pending += Number(pay.amount) || 0;
     }
 
     const orig = Number(debt.original_amount) || 0;
@@ -380,15 +273,15 @@ export async function getPublicDebtSummary(debtId: string): Promise<{
           created_at: debt.created_at,
           status: computeDebtStatus(orig, approved, pending),
         },
-        profile: {
-          id: joinedProfile.id,
-          full_name: joinedProfile.full_name,
+        profile: { id: profile.id, full_name: profile.full_name },
+        settings: {
+          ...db.settings,
+          qris_image_url: db.settings.qris_image_url || "/qris-default.jpg",
         },
-        settings: settingsRes.settings,
       },
     };
   } catch {
-    return { configured: true, error: "Unable to load debt details.", data: null };
+    return { configured: true, error: "Gagal memuat data utang.", data: null };
   }
 }
 
@@ -411,51 +304,37 @@ export async function getPublicPaymentStatus(transactionCode: string): Promise<{
     currency_code: string;
   } | null;
 }> {
-  if (!isBackendReady()) {
-    return { configured: false, error: null, payment: null };
-  }
-
   try {
-    const db = createAdminSupabaseClient();
-    const [{ data, error }, settingsRes] = await Promise.all([
-      db
-        .from("payments")
-        .select(
-          "transaction_code, debt_id, amount, proof_type, source_method, status, rejection_note, created_at, verified_at, debts(description, profile_id, profiles(full_name))"
-        )
-        .eq("transaction_code", transactionCode.toUpperCase().trim())
-        .maybeSingle(),
-      getPublicSettings(),
-    ]);
-
-    if (error || !data) {
-      return { configured: true, error: "No transaction found with that ID.", payment: null };
+    const db = await readSpreadsheetDb();
+    const code = transactionCode.toUpperCase().trim();
+    const pay = db.payments.find((p) => p.transaction_code.toUpperCase() === code);
+    if (!pay) {
+      return { configured: true, error: "Transaksi tidak ditemukan.", payment: null };
     }
-
-    const debt = Array.isArray(data.debts) ? data.debts[0] : data.debts;
-    const profile = debt ? (Array.isArray(debt.profiles) ? debt.profiles[0] : debt.profiles) : null;
+    const debt = db.debts.find((d) => d.id === pay.debt_id);
+    const profile = debt ? db.profiles.find((p) => p.id === debt.profile_id) : null;
 
     return {
       configured: true,
       error: null,
       payment: {
-        transaction_code: data.transaction_code,
+        transaction_code: pay.transaction_code,
         profile_name: profile?.full_name || "Unknown",
-        debt_description: debt?.description || "Debt payment",
-        debt_id: data.debt_id,
+        debt_description: debt?.description || "Pembayaran",
+        debt_id: pay.debt_id,
         profile_id: debt?.profile_id || "",
-        amount: Number(data.amount) || 0,
-        proof_type: data.proof_type,
-        source_method: data.source_method,
-        status: data.status as "PENDING" | "APPROVED" | "REJECTED",
-        rejection_note: data.rejection_note,
-        created_at: data.created_at,
-        verified_at: data.verified_at,
-        currency_code: settingsRes.settings.currency_code,
+        amount: Number(pay.amount) || 0,
+        proof_type: pay.proof_type,
+        source_method: pay.source_method,
+        status: pay.status,
+        rejection_note: pay.rejection_note,
+        created_at: pay.created_at,
+        verified_at: pay.verified_at,
+        currency_code: db.settings.currency_code || "IDR",
       },
     };
   } catch {
-    return { configured: true, error: "Unable to look up transaction right now.", payment: null };
+    return { configured: true, error: "Gagal mengecek status transaksi.", payment: null };
   }
 }
 
@@ -471,23 +350,12 @@ export async function getAllPublicDebtsForPicker(): Promise<{
     remaining_amount: number;
   }>;
 }> {
-  if (!isBackendReady()) {
-    return { configured: false, currency_code: "IDR", items: [] };
-  }
-  const db = createAdminSupabaseClient();
-  const [{ data: debts }, { data: payments }, settingsRes] = await Promise.all([
-    db
-      .from("debts")
-      .select("id, profile_id, description, original_amount, profiles!inner(full_name, is_active)")
-      .eq("profiles.is_active", true)
-      .order("created_at", { ascending: false }),
-    db.from("payments").select("debt_id, amount, status"),
-    getPublicSettings(),
-  ]);
+  const db = await readSpreadsheetDb();
+  const profileMap = new Map(db.profiles.filter((p) => p.is_active).map((p) => [p.id, p]));
 
   const approvedByDebt = new Map<string, number>();
   const pendingByDebt = new Map<string, number>();
-  for (const pay of payments || []) {
+  for (const pay of db.payments) {
     const amt = Number(pay.amount) || 0;
     if (pay.status === "APPROVED") {
       approvedByDebt.set(pay.debt_id, (approvedByDebt.get(pay.debt_id) || 0) + amt);
@@ -496,16 +364,17 @@ export async function getAllPublicDebtsForPicker(): Promise<{
     }
   }
 
-  const items = (debts || [])
+  const items = db.debts
+    .filter((d) => profileMap.has(d.profile_id))
     .map((d) => {
-      const p = Array.isArray(d.profiles) ? d.profiles[0] : d.profiles;
+      const p = profileMap.get(d.profile_id)!;
       const orig = Number(d.original_amount) || 0;
       const app = approvedByDebt.get(d.id) || 0;
       const pend = pendingByDebt.get(d.id) || 0;
       return {
         debt_id: d.id,
         profile_id: d.profile_id,
-        profile_name: p?.full_name || "Unknown",
+        profile_name: p.full_name,
         description: d.description,
         remaining_amount: Math.max(orig - app, 0),
         available_to_pay: Math.max(orig - app - pend, 0),
@@ -515,7 +384,7 @@ export async function getAllPublicDebtsForPicker(): Promise<{
 
   return {
     configured: true,
-    currency_code: settingsRes.settings.currency_code,
+    currency_code: db.settings.currency_code || "IDR",
     items,
   };
 }

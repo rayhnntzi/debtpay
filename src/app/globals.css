@@ -14,16 +14,16 @@
   }
 
   html {
-    background-color: #bce5f7;
-    color: #1f2226;
+    background-color: #cbe5fe;
+    color: #18181a;
     scroll-behavior: smooth;
     scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
   }
 
   body {
     min-height: 100dvh;
-    background-color: #bce5f7;
-    color: #1f2226;
+    background-color: #cbe5fe;
+    color: #18181a;
     font-family: var(--font-plus-jakarta), system-ui, sans-serif;
     line-height: 1.5;
     overflow-wrap: break-word;

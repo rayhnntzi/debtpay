@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
-import { createAdminSupabaseClient } from "@/lib/supabase/admin";
-import { isBackendReady } from "@/lib/data";
+import fs from "fs/promises";
+import path from "path";
+import { sheetSubmitPayment } from "@/lib/sheet-db";
 import {
   checkRateLimit,
   generateTransactionCode,
@@ -12,15 +13,9 @@ import {
 } from "@/lib/security";
 import { ocrResultSchema, paymentAmountSchema, uuidSchema } from "@/lib/validation";
 
-/**
- * Promotes a verified server-fallback share-target ticket into a PENDING payment.
- */
 export async function POST(req: NextRequest) {
   if (!validateOrigin(req)) {
     return NextResponse.json({ error: "Cross-origin request rejected." }, { status: 403 });
-  }
-  if (!isBackendReady()) {
-    return NextResponse.json({ error: "Supabase is not configured." }, { status: 503 });
   }
 
   const ip = getClientIp(req);
@@ -59,55 +54,44 @@ export async function POST(req: NextRequest) {
   }
 
   const parsedOcr = ocrResultSchema.safeParse(body.ocr_result ?? null);
-  const idempotencyKey =
-    sanitizeText(body.idempotency_key, 120) || crypto.randomUUID();
+  const idempotencyKey = sanitizeText(body.idempotency_key, 120) || crypto.randomUUID();
 
-  const db = createAdminSupabaseClient();
-  const ext = payload.storagePath.split(".").pop() || "jpg";
-  const finalPath = `proofs/${debtIdCheck.data}/${crypto.randomUUID()}.${ext}`;
+  try {
+    const fileId = path.basename(payload.storagePath);
+    const fullPath = path.join("/tmp", "debtpay-shared-inbox", fileId);
+    const buffer = await fs.readFile(fullPath);
+    const proofDataUrl = `data:${payload.mime};base64,${buffer.toString("base64")}`;
 
-  const { error: moveError } = await db.storage
-    .from("payment-proofs")
-    .move(payload.storagePath, finalPath);
+    const txCode = generateTransactionCode();
+    const sharedNote = [payload.title, payload.text].filter(Boolean).join(" | ") || null;
 
-  if (moveError) {
+    const res = await sheetSubmitPayment({
+      debt_id: debtIdCheck.data,
+      transaction_code: txCode,
+      amount: amountCheck.data,
+      proof_url: proofDataUrl,
+      proof_type: payload.mime,
+      ocr_result: parsedOcr.success ? parsedOcr.data ?? null : null,
+      source_method: "share_target",
+      shared_note: sharedNote,
+      idempotency_key: idempotencyKey,
+    });
+
+    await fs.unlink(fullPath).catch(() => undefined);
+
     return NextResponse.json(
-      { error: "Could not move shared proof to permanent storage." },
-      { status: 500 }
+      {
+        ok: true,
+        transaction_code: res.payment.transaction_code,
+        amount: res.payment.amount,
+        status: res.payment.status,
+      },
+      { status: 201 }
     );
-  }
-
-  const txCode = generateTransactionCode();
-  const sharedNote = [payload.title, payload.text].filter(Boolean).join(" | ") || null;
-
-  const { data: rpcResult, error: rpcError } = await db.rpc("submit_payment", {
-    p_debt_id: debtIdCheck.data,
-    p_transaction_code: txCode,
-    p_amount: amountCheck.data,
-    p_proof_url: finalPath,
-    p_proof_type: payload.mime,
-    p_ocr_result: parsedOcr.success ? parsedOcr.data : null,
-    p_source_method: "share_target",
-    p_shared_note: sharedNote,
-    p_idempotency_key: idempotencyKey,
-  });
-
-  if (rpcError) {
-    // Move back to temp prefix or delete
-    await db.storage.from("payment-proofs").remove([finalPath]).catch(() => undefined);
+  } catch (err) {
     return NextResponse.json(
-      { error: rpcError.message.replace(/^[A-Z_]+:\s*/, "") },
+      { error: err instanceof Error ? err.message.replace(/^[A-Z_]+:\s*/, "") : "Submission failed." },
       { status: 409 }
     );
   }
-
-  return NextResponse.json(
-    {
-      ok: true,
-      transaction_code: rpcResult.transaction_code,
-      amount: rpcResult.amount,
-      status: rpcResult.status,
-    },
-    { status: 201 }
-  );
 }

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   CheckSquare,
+  Download,
   ExternalLink,
   LayoutDashboard,
   LogOut,
@@ -15,7 +16,6 @@ import {
   X,
 } from "lucide-react";
 import { Logo } from "@/components/ui/Logo";
-import { createClient, isSupabaseClientConfigured } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
 const ADMIN_GROUPS = [
@@ -64,10 +64,7 @@ export function AdminShell({
   const handleSignOut = async () => {
     setSigningOut(true);
     try {
-      if (isSupabaseClientConfigured()) {
-        const supabase = createClient();
-        await supabase.auth.signOut();
-      }
+      await fetch("/api/admin/logout", { method: "POST" });
       router.push("/admin/login");
       router.refresh();
     } finally {
@@ -109,6 +106,14 @@ export function AdminShell({
       ))}
 
       <div className="pt-3 border-t border-black/5 flex flex-col gap-1.5">
+        <a
+          href="/api/admin/export-csv"
+          download="debtpay-spreadsheet.csv"
+          className="min-h-[44px] px-3.5 rounded-full inline-flex items-center gap-2.5 text-sm font-semibold text-paid-dark hover:bg-paid-soft"
+        >
+          <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>Export CSV Sheet</span>
+        </a>
         <Link
           href="/"
           onClick={onNavigate}

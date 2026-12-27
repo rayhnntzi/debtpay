@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth";
-import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { sheetDeleteDebt, sheetUpdateDebt } from "@/lib/sheet-db";
 import { debtUpdateSchema, uuidSchema } from "@/lib/validation";
 import { sanitizeText, validateOrigin } from "@/lib/security";
 
@@ -45,37 +45,16 @@ export async function PATCH(
     );
   }
 
-  const db = createAdminSupabaseClient();
-
-  if (parsed.data.original_amount !== undefined) {
-    const { data: approvedRows } = await db
-      .from("payments")
-      .select("amount")
-      .eq("debt_id", idCheck.data)
-      .eq("status", "APPROVED");
-    const approvedSum = (approvedRows || []).reduce((acc, r) => acc + (Number(r.amount) || 0), 0);
-    if (parsed.data.original_amount < approvedSum) {
-      return NextResponse.json(
-        {
-          error: `New debt amount cannot be less than already approved payments (${approvedSum}).`,
-        },
-        { status: 409 }
-      );
-    }
+  try {
+    const debt = await sheetUpdateDebt(idCheck.data, parsed.data);
+    if (!debt) return NextResponse.json({ error: "Debt not found." }, { status: 404 });
+    return NextResponse.json({ debt });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Could not update debt." },
+      { status: 409 }
+    );
   }
-
-  const { data, error } = await db
-    .from("debts")
-    .update(parsed.data)
-    .eq("id", idCheck.data)
-    .select("*")
-    .maybeSingle();
-
-  if (error || !data) {
-    return NextResponse.json({ error: "Could not update debt." }, { status: 500 });
-  }
-
-  return NextResponse.json({ debt: data });
 }
 
 export async function DELETE(
@@ -96,25 +75,13 @@ export async function DELETE(
     return NextResponse.json({ error: "Invalid debt ID." }, { status: 400 });
   }
 
-  const db = createAdminSupabaseClient();
-  const { data: existingApproved } = await db
-    .from("payments")
-    .select("id")
-    .eq("debt_id", idCheck.data)
-    .eq("status", "APPROVED")
-    .limit(1);
-
-  if (existingApproved && existingApproved.length > 0) {
+  try {
+    await sheetDeleteDebt(idCheck.data);
+    return NextResponse.json({ ok: true });
+  } catch (err) {
     return NextResponse.json(
-      { error: "Cannot delete a debt that already has approved payments." },
+      { error: err instanceof Error ? err.message : "Could not delete debt." },
       { status: 409 }
     );
   }
-
-  const { error } = await db.from("debts").delete().eq("id", idCheck.data);
-  if (error) {
-    return NextResponse.json({ error: "Failed to delete debt." }, { status: 500 });
-  }
-
-  return NextResponse.json({ ok: true });
 }
