@@ -527,6 +527,80 @@ export async function sheetCreateDebt(input: {
   return debt;
 }
 
+export async function sheetCreateDebtsBulk(
+  items: Array<{
+    profile_id?: string;
+    member_name?: string;
+    description: string;
+    original_amount: number;
+    due_date?: string | null;
+  }>,
+  autoCreateMembers: boolean = true
+): Promise<{ debts: SheetDebt[]; createdProfiles: SheetProfile[] }> {
+  const now = new Date().toISOString();
+  const db = await readSpreadsheetDb();
+  const byId = new Map(db.profiles.map((p) => [p.id, p]));
+  const byName = new Map(db.profiles.map((p) => [p.full_name.trim().toLowerCase(), p]));
+
+  const createdProfiles: SheetProfile[] = [];
+  const createdDebts: SheetDebt[] = [];
+
+  for (const item of items) {
+    let targetProfile: SheetProfile | undefined;
+
+    if (item.profile_id) {
+      targetProfile = byId.get(item.profile_id);
+    }
+    if (!targetProfile && item.member_name) {
+      const normalized = item.member_name.trim().toLowerCase();
+      targetProfile = byName.get(normalized);
+      if (!targetProfile && autoCreateMembers) {
+        targetProfile = {
+          id: crypto.randomUUID(),
+          full_name: item.member_name.trim(),
+          phone: null,
+          is_active: true,
+          created_at: now,
+        };
+        byId.set(targetProfile.id, targetProfile);
+        byName.set(normalized, targetProfile);
+        createdProfiles.push(targetProfile);
+      }
+    }
+
+    if (!targetProfile) {
+      throw new Error(
+        `Member "${item.member_name || item.profile_id || "Unknown"}" not found.`
+      );
+    }
+
+    createdDebts.push({
+      id: crypto.randomUUID(),
+      profile_id: targetProfile.id,
+      description: item.description.trim(),
+      original_amount: Math.round(item.original_amount),
+      due_date: item.due_date || null,
+      created_at: now,
+    });
+  }
+
+  if (getGoogleSheetsUrl()) {
+    for (const p of createdProfiles) {
+      await callGoogleSheets("create_profile", { profile: p });
+    }
+    for (const d of createdDebts) {
+      await callGoogleSheets("create_debt", { debt: d });
+    }
+    return { debts: createdDebts, createdProfiles };
+  }
+
+  // Single atomic write to Vercel Blob or local spreadsheet store
+  db.profiles = [...createdProfiles, ...db.profiles];
+  db.debts = [...createdDebts, ...db.debts];
+  await writeLocalDb(db);
+  return { debts: createdDebts, createdProfiles };
+}
+
 export async function sheetUpdateDebt(
   id: string,
   updates: Partial<Pick<SheetDebt, "description" | "original_amount" | "due_date">>

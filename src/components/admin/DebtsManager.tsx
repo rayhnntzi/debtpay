@@ -1,9 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { AlertCircle, Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
+import {
+  AlertCircle,
+  Check,
+  Download,
+  FileSpreadsheet,
+  Loader2,
+  Pencil,
+  Plus,
+  Trash2,
+  Upload,
+  Users,
+  X,
+} from "lucide-react";
 import { StatusBadge } from "@/components/ui/StatusBadge";
+import { parseSplitBillCsv, type ParsedSplitDebt } from "@/lib/split-bill-csv";
 import { formatCurrency, formatShortDate } from "@/lib/utils";
 import type { DebtStatus } from "@/lib/types";
 
@@ -26,6 +39,9 @@ interface ProfileOption {
   is_active: boolean;
 }
 
+type ActivePanel = "none" | "single" | "bulk" | "csv";
+type SplitMode = "equal" | "fixed" | "custom";
+
 export function DebtsManager({ currencyCode }: { currencyCode: string }) {
   const [debts, setDebts] = useState<DebtRow[]>([]);
   const [profiles, setProfiles] = useState<ProfileOption[]>([]);
@@ -33,13 +49,35 @@ export function DebtsManager({ currencyCode }: { currencyCode: string }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const [formOpen, setFormOpen] = useState(false);
+  const [panel, setPanel] = useState<ActivePanel>("none");
+  const [saving, setSaving] = useState(false);
+
+  // Single debt state
   const [editing, setEditing] = useState<DebtRow | null>(null);
   const [profileId, setProfileId] = useState("");
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
   const [dueDate, setDueDate] = useState("");
-  const [saving, setSaving] = useState(false);
+
+  // Bulk split bill state
+  const [bulkDesc, setBulkDesc] = useState("");
+  const [bulkDue, setBulkDue] = useState("");
+  const [bulkMode, setBulkMode] = useState<SplitMode>("equal");
+  const [bulkAmount, setBulkAmount] = useState("");
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [customAmounts, setCustomAmounts] = useState<Record<string, string>>({});
+
+  // CSV spreadsheet import state
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [csvFileName, setCsvFileName] = useState<string | null>(null);
+  const [csvPreview, setCsvPreview] = useState<ParsedSplitDebt[]>([]);
+  const [csvErrors, setCsvErrors] = useState<string[]>([]);
+  const [autoCreateMembers, setAutoCreateMembers] = useState(true);
+
+  const activeProfiles = useMemo(
+    () => profiles.filter((p) => p.is_active),
+    [profiles]
+  );
 
   const load = async () => {
     setLoading(true);
@@ -73,7 +111,30 @@ export function DebtsManager({ currencyCode }: { currencyCode: string }) {
     setDescription("");
     setAmount("");
     setDueDate("");
-    setFormOpen(true);
+    setPanel("single");
+    setError(null);
+    setNotice(null);
+  };
+
+  const openBulk = () => {
+    setEditing(null);
+    setBulkDesc("");
+    setBulkDue("");
+    setBulkMode("equal");
+    setBulkAmount("");
+    setSelectedIds(activeProfiles.map((p) => p.id));
+    setCustomAmounts({});
+    setPanel("bulk");
+    setError(null);
+    setNotice(null);
+  };
+
+  const openCsv = () => {
+    setEditing(null);
+    setCsvFileName(null);
+    setCsvPreview([]);
+    setCsvErrors([]);
+    setPanel("csv");
     setError(null);
     setNotice(null);
   };
@@ -84,12 +145,48 @@ export function DebtsManager({ currencyCode }: { currencyCode: string }) {
     setDescription(d.description);
     setAmount(String(d.original_amount));
     setDueDate(d.due_date || "");
-    setFormOpen(true);
+    setPanel("single");
     setError(null);
     setNotice(null);
   };
 
-  const handleSave = async (e: React.FormEvent) => {
+  const toggleMember = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const bulkComputed = useMemo(() => {
+    const numAmt = Number(bulkAmount.replace(/[^\d]/g, "")) || 0;
+    const count = selectedIds.length;
+    if (count === 0) return [];
+
+    if (bulkMode === "equal") {
+      const base = Math.floor(numAmt / count);
+      const rem = numAmt - base * count;
+      return selectedIds.map((id, idx) => ({
+        profile_id: id,
+        amount: base + (idx < rem ? 1 : 0),
+      }));
+    }
+    if (bulkMode === "fixed") {
+      return selectedIds.map((id) => ({
+        profile_id: id,
+        amount: numAmt,
+      }));
+    }
+    return selectedIds.map((id) => ({
+      profile_id: id,
+      amount: Number((customAmounts[id] || "").replace(/[^\d]/g, "")) || 0,
+    }));
+  }, [selectedIds, bulkMode, bulkAmount, customAmounts]);
+
+  const bulkTotal = useMemo(
+    () => bulkComputed.reduce((sum, r) => sum + r.amount, 0),
+    [bulkComputed]
+  );
+
+  const handleSaveSingle = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     setError(null);
@@ -122,10 +219,115 @@ export function DebtsManager({ currencyCode }: { currencyCode: string }) {
         return;
       }
       setNotice(editing ? "Debt updated." : "Debt created.");
-      setFormOpen(false);
+      setPanel("none");
       await load();
     } catch {
       setError("Network error while saving debt.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveBulk = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setNotice(null);
+
+    if (bulkDesc.trim().length < 2) {
+      setError("Enter a bill description.");
+      return;
+    }
+    if (selectedIds.length === 0) {
+      setError("Select at least one member to charge.");
+      return;
+    }
+
+    const validItems = bulkComputed
+      .filter((r) => r.amount > 0)
+      .map((r) => ({
+        profile_id: r.profile_id,
+        description: bulkDesc.trim(),
+        original_amount: r.amount,
+        due_date: bulkDue || null,
+      }));
+
+    if (validItems.length === 0) {
+      setError("Enter an amount greater than 0 for selected members.");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const res = await fetch("/api/admin/debts/bulk", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ items: validItems, auto_create_members: false }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setError(json.error || "Could not create split bill debts.");
+        return;
+      }
+      setNotice(
+        `Created ${json.created_debts_count} debt entries (${formatCurrency(bulkTotal, currencyCode)} total).`
+      );
+      setPanel("none");
+      await load();
+    } catch {
+      setError("Network error while saving split bill.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleCsvFile = async (file: File | null) => {
+    setError(null);
+    setCsvPreview([]);
+    setCsvErrors([]);
+    if (!file) {
+      setCsvFileName(null);
+      return;
+    }
+    setCsvFileName(file.name);
+    const text = await file.text();
+    const parsed = parseSplitBillCsv(
+      text,
+      activeProfiles.map((p) => p.full_name)
+    );
+    setCsvPreview(parsed.items);
+    setCsvErrors(parsed.errors);
+  };
+
+  const handleImportCsv = async () => {
+    if (csvPreview.length === 0) return;
+    setSaving(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/admin/debts/bulk", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          items: csvPreview,
+          auto_create_members: autoCreateMembers,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setError(json.error || "CSV import failed.");
+        return;
+      }
+      const extraMembers =
+        json.created_members_count > 0
+          ? ` and created ${json.created_members_count} new member(s)`
+          : "";
+      setNotice(
+        `Imported ${json.created_debts_count} debt entries from CSV${extraMembers}.`
+      );
+      setPanel("none");
+      await load();
+    } catch {
+      setError("Network error while importing CSV.");
     } finally {
       setSaving(false);
     }
@@ -146,26 +348,58 @@ export function DebtsManager({ currencyCode }: { currencyCode: string }) {
     await load();
   };
 
+  const csvTotal = csvPreview.reduce((sum, r) => sum + r.original_amount, 0);
+
   return (
     <div className="flex flex-col gap-4">
-      <section className="app-shell-card p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="font-display font-bold text-2xl sm:text-3xl text-ink">
-            Debt Management
-          </h1>
-          <p className="text-sm text-ink-soft mt-1">
-            Create debts, assign multiple entries per person, and edit amounts safely.
-          </p>
+      <section className="app-shell-card p-6 flex flex-col gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h1 className="font-display font-bold text-2xl sm:text-3xl text-ink">
+              Debt Management
+            </h1>
+            <p className="text-sm text-ink-soft mt-1">
+              Add individual debts, split a bill across selected members, or upload a filled CSV spreadsheet template.
+            </p>
+          </div>
         </div>
-        <button
-          type="button"
-          onClick={openCreate}
-          disabled={profiles.length === 0}
-          className="btn-primary shrink-0"
-        >
-          <Plus className="w-4 h-4" aria-hidden="true" />
-          <span>Add Debt</span>
-        </button>
+
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={openBulk}
+            disabled={activeProfiles.length === 0}
+            className="btn-primary min-h-[44px] px-5 text-xs"
+          >
+            <Users className="w-4 h-4" aria-hidden="true" />
+            <span>Bulk Split Bill</span>
+          </button>
+          <button
+            type="button"
+            onClick={openCsv}
+            className="btn-secondary bg-surface-cream hover:bg-[#DFE0B5] text-ink min-h-[44px] px-5 text-xs"
+          >
+            <FileSpreadsheet className="w-4 h-4" aria-hidden="true" />
+            <span>Import CSV Template</span>
+          </button>
+          <a
+            href="/api/admin/debts/template"
+            download="debtpay-split-bill-template.csv"
+            className="btn-secondary min-h-[44px] px-4 text-xs"
+          >
+            <Download className="w-4 h-4" aria-hidden="true" />
+            <span>Download Template</span>
+          </a>
+          <button
+            type="button"
+            onClick={openCreate}
+            disabled={profiles.length === 0}
+            className="btn-secondary min-h-[44px] px-4 text-xs"
+          >
+            <Plus className="w-4 h-4" aria-hidden="true" />
+            <span>Add Single Debt</span>
+          </button>
+        </div>
       </section>
 
       {error && (
@@ -180,15 +414,353 @@ export function DebtsManager({ currencyCode }: { currencyCode: string }) {
         </div>
       )}
 
-      {formOpen && (
-        <form onSubmit={handleSave} className="app-shell-card p-6 flex flex-col gap-4 border-2 border-ink/10">
+      {/* PANEL 1: BULK SPLIT BILL */}
+      {panel === "bulk" && (
+        <form onSubmit={handleSaveBulk} className="app-shell-card p-6 flex flex-col gap-5 border-2 border-ink/10">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="font-display font-bold text-xl text-ink">
+                Bulk Split Bill
+              </h2>
+              <p className="text-xs text-ink-soft">
+                Choose the members to charge and split equally, apply a fixed amount each, or customize per person.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPanel("none")}
+              aria-label="Close bulk form"
+              className="w-9 h-9 rounded-full bg-surface-warm inline-flex items-center justify-center shrink-0"
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="flex flex-col gap-1.5 sm:col-span-2">
+              <label htmlFor="bulk-desc" className="text-sm font-bold text-ink">
+                Bill description
+              </label>
+              <input
+                id="bulk-desc"
+                type="text"
+                required
+                value={bulkDesc}
+                onChange={(e) => setBulkDesc(e.target.value)}
+                placeholder="Example: Shared Dinner at Ramen House"
+                className="input-field"
+              />
+            </div>
+
+            <div className="flex flex-col gap-1.5 sm:col-span-2">
+              <span className="text-sm font-bold text-ink">Split mode</span>
+              <div className="flex flex-wrap gap-2">
+                {(
+                  [
+                    { id: "equal", label: "Split Equally" },
+                    { id: "fixed", label: "Same Amount Each" },
+                    { id: "custom", label: "Custom Per Member" },
+                  ] as const
+                ).map((mode) => (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    onClick={() => setBulkMode(mode.id)}
+                    className={`min-h-[40px] px-4 rounded-full text-xs font-bold transition-colors ${
+                      bulkMode === mode.id
+                        ? "bg-ink text-white"
+                        : "bg-surface-warm text-ink-soft hover:bg-[#EAEAE5]"
+                    }`}
+                  >
+                    {mode.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {bulkMode !== "custom" && (
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="bulk-amount" className="text-sm font-bold text-ink">
+                  {bulkMode === "equal"
+                    ? `Total bill amount (${currencyCode})`
+                    : `Amount per member (${currencyCode})`}
+                </label>
+                <input
+                  id="bulk-amount"
+                  type="text"
+                  inputMode="numeric"
+                  required
+                  value={bulkAmount}
+                  onChange={(e) => setBulkAmount(e.target.value.replace(/[^\d]/g, ""))}
+                  placeholder="150000"
+                  className="input-field font-display text-xl"
+                />
+              </div>
+            )}
+
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="bulk-due" className="text-sm font-bold text-ink">
+                Due date (optional)
+              </label>
+              <input
+                id="bulk-due"
+                type="date"
+                value={bulkDue}
+                onChange={(e) => setBulkDue(e.target.value)}
+                className="input-field"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-bold text-ink">
+                Select members ({selectedIds.length} / {activeProfiles.length})
+              </span>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSelectedIds(activeProfiles.map((p) => p.id))}
+                  className="text-xs font-bold text-paid-dark hover:underline"
+                >
+                  Select All
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedIds([])}
+                  className="text-xs font-bold text-ink-muted hover:underline"
+                >
+                  Clear
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {activeProfiles.map((member) => {
+                const checked = selectedIds.includes(member.id);
+                const share = bulkComputed.find((r) => r.profile_id === member.id)?.amount || 0;
+                return (
+                  <div
+                    key={member.id}
+                    className={`rounded-2xl p-3 flex items-center justify-between gap-3 transition-colors border-2 ${
+                      checked
+                        ? "bg-surface-creamSoft border-surface-creamBorder"
+                        : "bg-surface-warm border-transparent"
+                    }`}
+                  >
+                    <label className="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleMember(member.id)}
+                        className="sr-only"
+                      />
+                      <span
+                        className={`w-6 h-6 rounded-lg inline-flex items-center justify-center shrink-0 ${
+                          checked ? "bg-ink text-white" : "bg-white border border-black/15"
+                        }`}
+                        aria-hidden="true"
+                      >
+                        {checked ? <Check className="w-3.5 h-3.5" strokeWidth={3} /> : null}
+                      </span>
+                      <span className="font-bold text-sm text-ink truncate">
+                        {member.full_name}
+                      </span>
+                    </label>
+
+                    {checked && bulkMode === "custom" ? (
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        aria-label={`Amount for ${member.full_name}`}
+                        value={customAmounts[member.id] || ""}
+                        onChange={(e) =>
+                          setCustomAmounts((prev) => ({
+                            ...prev,
+                            [member.id]: e.target.value.replace(/[^\d]/g, ""),
+                          }))
+                        }
+                        placeholder="0"
+                        className="w-28 min-h-[38px] px-3 rounded-xl bg-white border border-black/15 font-display font-bold text-sm text-right"
+                      />
+                    ) : checked ? (
+                      <span className="font-display font-bold text-sm text-ink shrink-0 tabular-nums-clean">
+                        {formatCurrency(share, currencyCode)}
+                      </span>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-surface-warm p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <p className="text-[11px] font-bold uppercase text-ink-muted">
+                Summary ({selectedIds.length} members)
+              </p>
+              <p className="font-display font-bold text-2xl text-ink tabular-nums-clean">
+                {formatCurrency(bulkTotal, currencyCode)}
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setPanel("none")} className="btn-secondary bg-white">
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={saving || selectedIds.length === 0 || bulkTotal <= 0}
+                className="btn-primary"
+              >
+                {saving ? "Creating..." : "Create Split Bill"}
+              </button>
+            </div>
+          </div>
+        </form>
+      )}
+
+      {/* PANEL 2: CSV SPREADSHEET TEMPLATE IMPORT */}
+      {panel === "csv" && (
+        <div className="app-shell-card p-6 flex flex-col gap-5 border-2 border-ink/10">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="font-display font-bold text-xl text-ink">
+                Import Split Bill Spreadsheet (CSV)
+              </h2>
+              <p className="text-xs text-ink-soft mt-0.5">
+                Download the template, fill it in Excel or Google Sheets, save as CSV, and upload it here to auto-split into the debt list.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPanel("none")}
+              aria-label="Close CSV import panel"
+              className="w-9 h-9 rounded-full bg-surface-warm inline-flex items-center justify-center shrink-0"
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
+
+          <div className="rounded-2xl bg-surface-cream p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+            <div className="text-ink leading-relaxed">
+              <p className="font-bold">Supported columns:</p>
+              <code className="font-mono font-semibold bg-white px-1.5 py-0.5 rounded mt-1 inline-block">
+                description,amount,due_date,split_with
+              </code>
+              <p className="text-ink-soft mt-1">
+                Put comma-separated names in <strong>split_with</strong> (e.g. <code>&quot;Budi Santoso, Siti Rahma&quot;</code>) to auto-split equally, or type <strong>ALL</strong> to split across all active members.
+              </p>
+            </div>
+            <a
+              href="/api/admin/debts/template"
+              download="debtpay-split-bill-template.csv"
+              className="btn-secondary bg-white shrink-0 min-h-[40px] text-xs"
+            >
+              <Download className="w-4 h-4" aria-hidden="true" />
+              <span>Download Template</span>
+            </a>
+          </div>
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".csv,text/csv"
+            onChange={(e) => handleCsvFile(e.target.files?.[0] || null)}
+            className="sr-only"
+          />
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="w-full min-h-[110px] rounded-2xl border-2 border-dashed border-ink/20 bg-surface-warm hover:bg-[#EFEFEA] transition-colors p-5 flex flex-col items-center justify-center text-center gap-1.5"
+          >
+            <Upload className="w-6 h-6 text-ink" aria-hidden="true" />
+            <span className="font-bold text-sm text-ink">
+              {csvFileName ? `Selected: ${csvFileName} (click to replace)` : "Tap to upload filled CSV template"}
+            </span>
+            <span className="text-xs text-ink-muted">Accepts comma (,) or semicolon (;) CSV files</span>
+          </button>
+
+          <label className="inline-flex items-center gap-2.5 text-sm font-semibold text-ink cursor-pointer">
+            <input
+              type="checkbox"
+              checked={autoCreateMembers}
+              onChange={(e) => setAutoCreateMembers(e.target.checked)}
+              className="w-4 h-4 accent-ink"
+            />
+            <span>Automatically create new member profiles if a name is not in the list yet</span>
+          </label>
+
+          {csvErrors.length > 0 && (
+            <div className="rounded-2xl bg-pending-soft p-4 text-xs text-pending flex flex-col gap-1">
+              <p className="font-bold">Some rows were skipped:</p>
+              {csvErrors.map((msg, i) => (
+                <p key={i}>• {msg}</p>
+              ))}
+            </div>
+          )}
+
+          {csvPreview.length > 0 && (
+            <div className="flex flex-col gap-3">
+              <div className="flex items-center justify-between">
+                <p className="text-sm font-bold text-ink">
+                  Preview ({csvPreview.length} entries · {formatCurrency(csvTotal, currencyCode)} total)
+                </p>
+              </div>
+              <div className="max-h-[260px] overflow-y-auto rounded-2xl bg-surface-warm p-3 flex flex-col gap-1.5">
+                {csvPreview.map((item, idx) => (
+                  <div
+                    key={idx}
+                    className="rounded-xl bg-white px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <span className="font-bold text-ink">{item.member_name}</span>
+                      <span className="text-ink-muted"> · {item.description}</span>
+                      {item.due_date ? (
+                        <span className="text-ink-muted"> · Due {item.due_date}</span>
+                      ) : null}
+                    </div>
+                    <span className="font-display font-bold text-sm text-ink shrink-0 tabular-nums-clean">
+                      {formatCurrency(item.original_amount, currencyCode)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="flex gap-2 justify-end">
+            <button type="button" onClick={() => setPanel("none")} className="btn-secondary">
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleImportCsv}
+              disabled={saving || csvPreview.length === 0}
+              className="btn-primary"
+            >
+              {saving ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                  <span>Importing...</span>
+                </>
+              ) : (
+                <span>Import {csvPreview.length} Entries</span>
+              )}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* PANEL 3: SINGLE DEBT CREATE / EDIT */}
+      {panel === "single" && (
+        <form onSubmit={handleSaveSingle} className="app-shell-card p-6 flex flex-col gap-4 border-2 border-ink/10">
           <div className="flex items-center justify-between">
             <h2 className="font-display font-bold text-xl text-ink">
-              {editing ? "Edit Debt" : "Create New Debt"}
+              {editing ? "Edit Debt" : "Add Single Debt"}
             </h2>
             <button
               type="button"
-              onClick={() => setFormOpen(false)}
+              onClick={() => setPanel("none")}
               aria-label="Close debt form"
               className="w-9 h-9 rounded-full bg-surface-warm inline-flex items-center justify-center"
             >
@@ -226,7 +798,7 @@ export function DebtsManager({ currencyCode }: { currencyCode: string }) {
                 required
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Example: Invoice #04 or Chiropractic session"
+                placeholder="Example: Invoice #04 or Shared Dinner"
                 className="input-field"
               />
             </div>
@@ -259,7 +831,7 @@ export function DebtsManager({ currencyCode }: { currencyCode: string }) {
             </div>
           </div>
           <div className="flex gap-2 justify-end">
-            <button type="button" onClick={() => setFormOpen(false)} className="btn-secondary">
+            <button type="button" onClick={() => setPanel("none")} className="btn-secondary">
               Cancel
             </button>
             <button type="submit" disabled={saving} className="btn-primary">
@@ -269,6 +841,7 @@ export function DebtsManager({ currencyCode }: { currencyCode: string }) {
         </form>
       )}
 
+      {/* Existing Debt List */}
       <section className="app-shell-card p-5 sm:p-6">
         {loading ? (
           <div className="py-10 flex items-center justify-center gap-2 text-sm font-semibold text-ink-soft">
@@ -277,14 +850,14 @@ export function DebtsManager({ currencyCode }: { currencyCode: string }) {
           </div>
         ) : profiles.length === 0 ? (
           <div className="rounded-2xl bg-surface-warm p-8 text-center text-sm text-ink-soft flex flex-col items-center gap-3">
-            <p>Add a person first before assigning debts.</p>
+            <p>Add a person first (or use Import CSV Template with auto-create enabled).</p>
             <Link href="/admin/people" className="btn-primary">
               Go to People
             </Link>
           </div>
         ) : debts.length === 0 ? (
           <div className="rounded-2xl bg-surface-warm p-8 text-center text-sm text-ink-soft">
-            No debts created yet. Click <strong>Add Debt</strong> to record one.
+            No debts created yet. Click <strong>Bulk Split Bill</strong> or <strong>Import CSV Template</strong> above.
           </div>
         ) : (
           <ul className="flex flex-col gap-3">
