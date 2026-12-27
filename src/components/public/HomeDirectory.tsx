@@ -105,7 +105,7 @@ export function HomeDirectory({
           </div>
 
           {/* Sky-blue cute mascot hero banner matching "Bermain Angka" */}
-          <div className="relative overflow-hidden rounded-[26px] bg-skybright p-5 min-h-[196px] flex flex-col justify-between">
+          <div className="relative overflow-hidden rounded-[26px] bg-skybright p-5 pb-12 min-h-[214px] flex flex-col justify-between">
             {/* Fluffy cloud + sun + rolling green hills */}
             <svg
               viewBox="0 0 360 200"

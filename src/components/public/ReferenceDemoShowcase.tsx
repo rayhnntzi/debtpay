@@ -317,9 +317,9 @@ export function ReferenceDemoShowcase() {
         })}
       </div>
 
-      {/* Peeking Chick (bottom-left) & Hippo (mid-right) */}
+      {/* Peeking Chick (above bottom CTA) & Hippo (mid-right) */}
       <CuteHippo className="w-28 h-28 absolute -right-6 top-[50%] pointer-events-none" />
-      <CuteChick className="w-20 h-20 absolute -left-2 -bottom-2 pointer-events-none" />
+      <CuteChick className="w-16 h-16 absolute left-2 bottom-[74px] pointer-events-none" />
 
       <div className="relative z-10 pt-3">
         <button
