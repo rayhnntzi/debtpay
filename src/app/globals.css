@@ -5,6 +5,8 @@
 @layer base {
   :root {
     --target-size: 40px;
+    --font-plus-jakarta: "Plus Jakarta Sans";
+    --font-fredoka: "Fredoka";
   }
 
   @media (pointer: coarse) {

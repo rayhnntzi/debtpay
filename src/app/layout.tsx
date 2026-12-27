@@ -1,29 +1,14 @@
 import type { Metadata, Viewport } from "next";
-import { Fredoka, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { PwaRegister } from "@/components/ui/PwaManager";
 
-const plusJakarta = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
-  variable: "--font-plus-jakarta",
-  display: "swap",
-});
-
-const fredoka = Fredoka({
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
-  variable: "--font-fredoka",
-  display: "swap",
-});
-
 export const metadata: Metadata = {
   title: {
-    default: "DebtPay: Manage Your Payments Easily",
+    default: "DebtPay: Daftar & Pembayaran Utang QRIS",
     template: "%s | DebtPay",
   },
   description:
-    "Manage debts and submit static QRIS payment proofs directly from your mobile banking app or gallery.",
+    "Lihat daftar nama, cek rincian utang, bayar dengan QRIS statis, dan kirim bukti pembayaran dengan mudah.",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
@@ -52,7 +37,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${plusJakarta.variable} ${fredoka.variable}`}>
+    <html lang="id">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+          rel="stylesheet"
+        />
+      </head>
       <body className="font-sans antialiased bg-skycanvas text-ink">
         <PwaRegister />
         {children}

@@ -1,9 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import {
-  getExpectedAdminEmail,
-  getExpectedAdminPassword,
-  setAdminSessionCookie,
-} from "@/lib/admin-session";
+import { getExpectedAdminPassword, setAdminSessionCookie } from "@/lib/admin-session";
 import { checkRateLimit, getClientIp, validateOrigin } from "@/lib/security";
 
 export async function POST(req: NextRequest) {
@@ -12,7 +8,7 @@ export async function POST(req: NextRequest) {
   }
 
   const ip = getClientIp(req);
-  const rl = checkRateLimit(`admin-login:${ip}`, 10, 10 * 60_000);
+  const rl = checkRateLimit(`admin-login:${ip}`, 15, 10 * 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
       { error: "Terlalu banyak percobaan login. Coba lagi beberapa menit lagi." },
@@ -20,20 +16,21 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  let body: { email?: string; password?: string };
+  let body: { password?: string };
   try {
-    body = (await req.json()) as { email?: string; password?: string };
+    body = (await req.json()) as { password?: string };
   } catch {
     return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
   }
 
-  const email = (body.email || "").trim().toLowerCase();
-  const password = (body.password || "").trim();
-
-  if (email !== getExpectedAdminEmail() || password !== getExpectedAdminPassword()) {
-    return NextResponse.json({ error: "Email atau password admin salah." }, { status: 401 });
+  const password = String(body.password || "").trim();
+  if (!password || password !== getExpectedAdminPassword()) {
+    return NextResponse.json({ error: "Password admin salah." }, { status: 401 });
   }
 
-  await setAdminSessionCookie(email);
-  return NextResponse.json({ ok: true, email });
+  const proto = req.headers.get("x-forwarded-proto") || "";
+  const isHttps = proto.includes("https") || req.url.startsWith("https://");
+  await setAdminSessionCookie("Admin", isHttps);
+
+  return NextResponse.json({ ok: true });
 }

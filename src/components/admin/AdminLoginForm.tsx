@@ -8,7 +8,6 @@ import { Logo } from "@/components/ui/Logo";
 
 export function AdminLoginForm({ nextPath }: { nextPath: string }) {
   const router = useRouter();
-  const [email, setEmail] = useState("admin@debtpay.local");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -21,11 +20,11 @@ export function AdminLoginForm({ nextPath }: { nextPath: string }) {
       const res = await fetch("/api/admin/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), password }),
+        body: JSON.stringify({ password }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(json.error || "Email atau password salah.");
+        setError(json.error || "Password salah.");
         return;
       }
       router.push(nextPath.startsWith("/admin") ? nextPath : "/admin");
@@ -39,45 +38,34 @@ export function AdminLoginForm({ nextPath }: { nextPath: string }) {
 
   return (
     <div className="min-h-[100dvh] bg-skycanvas px-4 py-8 flex items-center justify-center">
-      <div className="app-shell-card w-full max-w-[430px] p-7 sm:p-9 flex flex-col gap-6">
+      <div className="app-shell-card w-full max-w-[400px] p-7 sm:p-9 flex flex-col gap-6">
         <div className="flex flex-col items-center text-center gap-2">
           <Logo />
-          <h1 className="font-display font-bold text-2xl text-ink mt-2">Admin Sign In</h1>
+          <h1 className="font-display font-bold text-2xl text-ink mt-2">Admin Login</h1>
           <p className="text-sm text-ink-soft">
-            Kelola daftar nama, rincian utang, verifikasi bukti QRIS, dan export Spreadsheet.
+            Masukkan password admin untuk mengelola daftar nama, utang, dan verifikasi pembayaran QRIS.
           </p>
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="admin-email" className="text-sm font-bold text-ink">
-              Email admin
-            </label>
-            <input
-              id="admin-email"
-              type="email"
-              required
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="admin@debtpay.local"
-              className="input-field"
-            />
-          </div>
-
-          <div className="flex flex-col gap-1.5">
             <label htmlFor="admin-password" className="text-sm font-bold text-ink">
-              Password
+              Password Admin
             </label>
             <input
               id="admin-password"
               type="password"
+              inputMode="numeric"
               required
+              autoFocus
               autoComplete="current-password"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Masukkan password admin"
-              className="input-field"
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setError(null);
+              }}
+              placeholder="Masukkan password..."
+              className="input-field text-center font-display text-xl tracking-widest min-h-[54px]"
             />
           </div>
 
@@ -102,13 +90,6 @@ export function AdminLoginForm({ nextPath }: { nextPath: string }) {
             )}
           </button>
         </form>
-
-        <div className="rounded-2xl bg-surface-warm px-4 py-3 text-xs text-ink-soft leading-relaxed">
-          Default lokal: <code className="font-semibold text-ink">admin@debtpay.local</code> /{" "}
-          <code className="font-semibold text-ink">debtpay123</code>. Ganti lewat environment variable{" "}
-          <code className="font-semibold text-ink">ADMIN_EMAIL</code> &amp;{" "}
-          <code className="font-semibold text-ink">ADMIN_PASSWORD</code> di Vercel.
-        </div>
 
         <div className="text-center">
           <Link href="/" className="text-sm font-semibold text-ink-soft hover:text-ink hover:underline">

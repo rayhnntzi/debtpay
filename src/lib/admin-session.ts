@@ -14,16 +14,12 @@ function getSessionSecret(): string {
 }
 
 export function getExpectedAdminPassword(): string {
-  return (process.env.ADMIN_PASSWORD || "debtpay123").trim();
+  return (process.env.ADMIN_PASSWORD || "290130").trim();
 }
 
-export function getExpectedAdminEmail(): string {
-  return (process.env.ADMIN_EMAIL || "admin@debtpay.local").trim().toLowerCase();
-}
-
-export function createAdminSessionToken(email: string): string {
+export function createAdminSessionToken(label: string = "admin"): string {
   const payload = Buffer.from(
-    JSON.stringify({ email, exp: Date.now() + 7 * 24 * 60 * 60_000 }),
+    JSON.stringify({ email: label, exp: Date.now() + 7 * 24 * 60 * 60_000 }),
     "utf8"
   ).toString("base64url");
   const sig = crypto
@@ -59,12 +55,12 @@ export function verifyAdminSessionToken(token: string | undefined): { email: str
   }
 }
 
-export async function setAdminSessionCookie(email: string) {
+export async function setAdminSessionCookie(label: string = "admin", isHttps: boolean = false) {
   const store = await cookies();
-  store.set(SESSION_COOKIE, createAdminSessionToken(email), {
+  store.set(SESSION_COOKIE, createAdminSessionToken(label), {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: isHttps,
     path: "/",
     maxAge: 7 * 24 * 60 * 60,
   });
