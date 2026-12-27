@@ -44,11 +44,13 @@ export async function GET() {
 
   return NextResponse.json({
     debts: enriched,
-    profiles: db.profiles.map((p) => ({
-      id: p.id,
-      full_name: p.full_name,
-      is_active: p.is_active,
-    })),
+    profiles: db.profiles
+      .filter((p) => !p.is_guest)
+      .map((p) => ({
+        id: p.id,
+        full_name: p.full_name,
+        is_active: p.is_active,
+      })),
   });
 }
 

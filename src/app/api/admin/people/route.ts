@@ -34,7 +34,9 @@ export async function GET() {
     if (pay.status === "PENDING") entry.pending += Number(pay.amount) || 0;
   }
 
-  const enriched = db.profiles.map((p) => {
+  const enriched = db.profiles
+    .filter((p) => !p.is_guest)
+    .map((p) => {
     const a = agg.get(p.id) || { debts: 0, original: 0, approved: 0, pending: 0 };
     return {
       ...p,

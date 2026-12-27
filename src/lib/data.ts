@@ -40,7 +40,7 @@ export async function getPublicPeopleSummary(search?: string): Promise<{
   try {
     const db = await readSpreadsheetDb();
     const activeProfiles = db.profiles
-      .filter((p) => p.is_active)
+      .filter((p) => p.is_active && !p.is_guest)
       .sort((a, b) => a.full_name.localeCompare(b.full_name));
 
     const debtToProfile = new Map<string, string>();
@@ -351,7 +351,9 @@ export async function getAllPublicDebtsForPicker(): Promise<{
   }>;
 }> {
   const db = await readSpreadsheetDb();
-  const profileMap = new Map(db.profiles.filter((p) => p.is_active).map((p) => [p.id, p]));
+  const profileMap = new Map(
+    db.profiles.filter((p) => p.is_active && !p.is_guest).map((p) => [p.id, p])
+  );
 
   const approvedByDebt = new Map<string, number>();
   const pendingByDebt = new Map<string, number>();

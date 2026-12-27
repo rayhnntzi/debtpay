@@ -9,6 +9,7 @@ import {
   History,
   Loader2,
   ScanText,
+  Trash2,
   X,
   XCircle,
 } from "lucide-react";
@@ -138,6 +139,33 @@ export function PaymentsVerifier({ initialStatus = "PENDING" }: { initialStatus?
     }
   };
 
+  const handleDeletePayment = async (p: AdminPaymentRecord) => {
+    const confirmed = window.confirm(
+      `Delete payment record ${p.transaction_code} for ${p.profile_name} (${formatCurrency(p.amount, currencyCode)})? This cannot be undone.`
+    );
+    if (!confirmed) return;
+    setActionBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch(`/api/admin/payments/${p.id}`, {
+        method: "DELETE",
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(json.error || "Could not delete payment record.");
+        return;
+      }
+      setNotice(`Deleted payment ${p.transaction_code}.`);
+      if (selected?.id === p.id) closeModal();
+      await load(statusTab);
+    } catch {
+      setError("Network error while deleting payment.");
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
   const handleReject = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selected) return;
@@ -257,6 +285,16 @@ export function PaymentsVerifier({ initialStatus = "PENDING" }: { initialStatus?
                   >
                     <Eye className="w-4 h-4" aria-hidden="true" />
                     <span>{p.status === "PENDING" ? "Verify" : "Inspect"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeletePayment(p)}
+                    disabled={actionBusy}
+                    aria-label={`Delete payment ${p.transaction_code}`}
+                    className="btn-danger min-h-[40px] px-3 text-xs"
+                  >
+                    <Trash2 className="w-4 h-4" aria-hidden="true" />
+                    <span className="hidden sm:inline">Delete</span>
                   </button>
                 </div>
               </li>

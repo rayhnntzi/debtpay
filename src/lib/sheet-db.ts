@@ -10,6 +10,7 @@ export interface SheetProfile {
   full_name: string;
   phone: string | null;
   is_active: boolean;
+  is_guest?: boolean;
   created_at: string;
 }
 
@@ -437,12 +438,14 @@ export async function readSpreadsheetDb(): Promise<SpreadsheetDatabase> {
 export async function sheetCreateProfile(input: {
   full_name: string;
   phone: string | null;
+  is_guest?: boolean;
 }): Promise<SheetProfile> {
   const person: SheetProfile = {
     id: crypto.randomUUID(),
     full_name: input.full_name,
     phone: input.phone,
     is_active: true,
+    is_guest: Boolean(input.is_guest),
     created_at: new Date().toISOString(),
   };
 
@@ -833,6 +836,38 @@ export async function sheetRejectPayment(
   local.payment_logs.unshift(logEntry);
   await writeLocalDb(local);
   return updated;
+}
+
+export async function sheetDeletePayment(paymentId: string): Promise<boolean> {
+  const db = await readSpreadsheetDb();
+  const payment = db.payments.find((p) => p.id === paymentId);
+  if (!payment) return false;
+
+  if (getGoogleSheetsUrl()) {
+    await callGoogleSheets("delete_payment", { id: paymentId });
+    return true;
+  }
+
+  const local = await readLocalDb();
+  const parentDebt = local.debts.find((d) => d.id === payment.debt_id);
+  local.payments = local.payments.filter((p) => p.id !== paymentId);
+  local.payment_logs = local.payment_logs.filter((l) => l.payment_id !== paymentId);
+
+  // If the deleted payment belonged to a one-off guest entry with no other payments, clean it up
+  if (parentDebt) {
+    const profile = local.profiles.find((p) => p.id === parentDebt.profile_id);
+    const otherPaymentsForDebt = local.payments.some((p) => p.debt_id === parentDebt.id);
+    if (profile?.is_guest && !otherPaymentsForDebt) {
+      local.debts = local.debts.filter((d) => d.id !== parentDebt.id);
+      const otherDebtsForProfile = local.debts.some((d) => d.profile_id === profile.id);
+      if (!otherDebtsForProfile) {
+        local.profiles = local.profiles.filter((p) => p.id !== profile.id);
+      }
+    }
+  }
+
+  await writeLocalDb(local);
+  return true;
 }
 
 export async function sheetUpdateSettings(

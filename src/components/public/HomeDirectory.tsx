@@ -190,6 +190,10 @@ export function HomeDirectory({
             })}
           </ul>
         )}
+
+        <Link href="/pay/guest" className="btn-primary w-full mt-1">
+          Name Not Listed? Pay Directly
+        </Link>
       </section>
     </div>
   );
