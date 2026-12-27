@@ -1,0 +1,191 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --target-size: 40px;
+  }
+
+  @media (pointer: coarse) {
+    :root {
+      --target-size: 44px;
+    }
+  }
+
+  html {
+    background-color: #bce5f7;
+    color: #1f2226;
+    scroll-behavior: smooth;
+    scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  body {
+    min-height: 100dvh;
+    background-color: #bce5f7;
+    color: #1f2226;
+    font-family: var(--font-plus-jakarta), system-ui, sans-serif;
+    line-height: 1.5;
+    overflow-wrap: break-word;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p,
+  li {
+    text-wrap: pretty;
+  }
+
+  img,
+  video {
+    max-inline-size: 100%;
+    block-size: auto;
+  }
+
+  :where(a, code) {
+    overflow-wrap: anywhere;
+  }
+
+  /* Accessible interaction affordances (R-39) */
+  a[href],
+  button:not(:disabled),
+  summary,
+  select:not(:disabled),
+  label[for],
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  input:disabled,
+  select:disabled,
+  textarea:disabled {
+    cursor: not-allowed;
+  }
+
+  /* Clear visible keyboard focus indicator (R-32) */
+  :focus-visible {
+    outline: 3px solid #18181a;
+    outline-offset: 2px;
+  }
+
+  /* Native modal dialog scroll containment (Modern Web Guidance: dialog) */
+  dialog:modal {
+    overscroll-behavior: contain;
+    max-width: min(920px, calc(100vw - 1.5rem));
+    max-height: calc(100dvh - 2rem);
+    margin: auto;
+    padding: 0;
+    border: none;
+    background: transparent;
+    overflow: visible;
+  }
+
+  dialog::backdrop {
+    background: rgba(24, 24, 26, 0.48);
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@layer components {
+  /* Fluid typography tokens matching reference hierarchy */
+  .heading-hero {
+    font-size: clamp(1.625rem, 1.25rem + 1.4vw, 2.25rem);
+    line-height: 1.15;
+    letter-spacing: -0.025em;
+  }
+
+  .heading-amount {
+    font-size: clamp(2.125rem, 1.65rem + 1.8vw, 3rem);
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+  }
+
+  /* Signature DebtPay pinned pill CTA matching reference bottom button */
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 min-h-[50px] px-6 py-3 rounded-full bg-ink text-white font-bold text-[13px] tracking-[0.04em] uppercase transition-colors hover:bg-[#2B2B2F] active:bg-[#0D0D0F] disabled:bg-ink/35 disabled:text-white/85;
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-full bg-surface-pill text-ink font-semibold text-sm transition-colors hover:bg-[#E5E6EE] active:bg-[#DADCE6] disabled:opacity-50;
+  }
+
+  .btn-paid {
+    @apply inline-flex items-center justify-center gap-2 min-h-[50px] px-6 py-3 rounded-full bg-paid-dark text-white font-bold text-[13px] tracking-[0.04em] uppercase transition-colors hover:bg-paid-deep active:bg-[#144B20] disabled:opacity-50;
+  }
+
+  .btn-danger {
+    @apply inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-full bg-rejected-soft text-rejected font-bold text-sm transition-colors hover:bg-[#FAD6D4] active:bg-[#F5C2BF] disabled:opacity-50;
+  }
+
+  /* Compact 36px reference dark circle with extended 44px touch hit box */
+  .icon-circle-btn {
+    @apply relative inline-flex items-center justify-center w-9 h-9 rounded-full bg-ink text-white transition-colors hover:bg-[#2E2E32] active:bg-[#0D0D0F] shrink-0;
+  }
+  .icon-circle-btn::after {
+    content: "";
+    position: absolute;
+    inset: -5px;
+  }
+
+  /* Crisp white reference phone/app card */
+  .app-shell-card {
+    @apply bg-surface rounded-[30px] sm:rounded-[34px] shadow-shell ring-2 ring-white/80;
+  }
+
+  /* Reference middle-screen warm off-white ledger item */
+  .ledger-row {
+    @apply bg-surface-warm rounded-[20px] transition-colors;
+  }
+
+  /* Reference left-screen selectable option tile */
+  .option-tile {
+    @apply rounded-[20px] bg-surface-tile border-2 border-transparent transition-colors;
+  }
+  .option-tile-active {
+    @apply rounded-[20px] bg-surface-creamSoft border-2 border-surface-creamBorder;
+  }
+
+  .input-field {
+    @apply w-full min-h-[48px] px-4 py-2.5 rounded-[18px] bg-surface-warm border-2 border-transparent text-ink placeholder:text-ink-muted text-sm font-medium focus:bg-white focus:border-ink focus:outline-none transition-colors;
+  }
+
+  .tabular-nums-clean {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .app-shell-card {
+    box-shadow: none !important;
+    border: 1px solid #e5e7eb;
+  }
+}
