@@ -16,7 +16,7 @@ import { ProgressRing } from "@/components/ui/ProgressRing";
 import { CelebrationCard } from "@/components/ui/CelebrationCard";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { getPublicProfileDetail } from "@/lib/data";
-import { formatCurrency, formatDateTime, formatShortDate } from "@/lib/utils";
+import { formatCurrency, formatDateTime, formatShortDate, getPersonEmoji } from "@/lib/utils";
 import { uuidSchema } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
@@ -88,9 +88,14 @@ export default async function DebtDetailPage({
             </Link>
           }
           bottomAction={
-            <Link href="/" className="btn-primary w-full">
-              Back to Debt List
-            </Link>
+            <div className="flex flex-col gap-2">
+              <Link href={`/pay/custom/${profile.id}`} className="btn-primary w-full">
+                Pay Another Item
+              </Link>
+              <Link href="/" className="btn-secondary w-full bg-white/15 text-white hover:bg-white/25">
+                Back to Debt List
+              </Link>
+            </div>
           }
         />
       ) : (
@@ -106,8 +111,9 @@ export default async function DebtDetailPage({
 
           <div className="flex flex-col items-center text-center gap-2">
             <ProgressRing percentage={totals.paid_percentage} label="PAID" size={160} strokeWidth={18} />
-            <h1 className="font-display font-bold text-[28px] text-ink leading-tight mt-1">
-              {profile.full_name}
+            <h1 className="font-display font-bold text-[28px] text-ink leading-tight mt-1 inline-flex items-center gap-2 justify-center">
+              <span aria-hidden="true">{getPersonEmoji(profile.full_name)}</span>
+              <span>{profile.full_name}</span>
             </h1>
             <p className="font-display font-bold text-lg text-ink tabular-nums-clean">
               {formatCurrency(totals.approved_total, currency_code)}{" "}
@@ -212,14 +218,26 @@ export default async function DebtDetailPage({
           </div>
 
           {primaryPayableDebt ? (
-            <Link href={`/pay/${primaryPayableDebt.id}`} className="btn-primary w-full mt-1">
-              Proceed to Payment
-            </Link>
-          ) : totals.pending_total > 0 ? (
-            <p className="text-center text-xs font-semibold text-ink-soft">
-              The remaining balance is currently awaiting admin verification.
-            </p>
-          ) : null}
+            <div className="flex flex-col gap-2 mt-1">
+              <Link href={`/pay/${primaryPayableDebt.id}`} className="btn-primary w-full">
+                Proceed to Payment
+              </Link>
+              <Link href={`/pay/custom/${profile.id}`} className="btn-secondary w-full">
+                Pay Custom Item / Note
+              </Link>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-2 mt-1">
+              {totals.pending_total > 0 ? (
+                <p className="text-center text-xs font-semibold text-ink-soft">
+                  The listed balance is currently awaiting admin verification.
+                </p>
+              ) : null}
+              <Link href={`/pay/custom/${profile.id}`} className="btn-primary w-full">
+                Pay Custom Item / Note
+              </Link>
+            </div>
+          )}
         </section>
       )}
 

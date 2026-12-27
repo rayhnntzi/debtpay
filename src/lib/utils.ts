@@ -54,3 +54,29 @@ export function getInitials(name: string): string {
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
+
+const PERSON_EMOJIS = [
+  "🧑",
+  "👩",
+  "👨",
+  "🧑🏻",
+  "👩🏻",
+  "👨🏻",
+  "🧑🏼",
+  "👩🏼",
+  "👨🏼",
+  "🧑🏽",
+  "👩🏽",
+  "👨🏽",
+];
+
+/**
+ * Deterministic iPhone-style person emoji assigned to each name.
+ */
+export function getPersonEmoji(name: string): string {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) {
+    hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
+  }
+  return PERSON_EMOJIS[hash % PERSON_EMOJIS.length];
+}

@@ -2,11 +2,11 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, ChevronRight, Clock, Search, Wallet, X } from "lucide-react";
+import { ChevronRight, Search, Wallet, X } from "lucide-react";
 import { CutePanda } from "@/components/ui/CutePanda";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { InstallAppButton } from "@/components/ui/PwaManager";
-import { formatCurrency, getInitials } from "@/lib/utils";
+import { formatCurrency, getPersonEmoji } from "@/lib/utils";
 import type { ProfileSummary } from "@/lib/types";
 
 interface HomeDirectoryProps {
@@ -141,22 +141,16 @@ export function HomeDirectory({
                   >
                     <div className="flex items-center gap-3.5 min-w-0 flex-1">
                       <span
-                        className={`w-11 h-11 rounded-[15px] inline-flex items-center justify-center font-display font-bold text-sm shrink-0 ${
+                        className={`w-11 h-11 rounded-[15px] inline-flex items-center justify-center text-2xl leading-none shrink-0 ${
                           isPaid
-                            ? "bg-paid-soft text-paid-deep"
+                            ? "bg-paid-soft"
                             : isPending
-                            ? "bg-pending-soft text-pending"
+                            ? "bg-pending-soft"
                             : AVATAR_BG[idx % AVATAR_BG.length]
                         }`}
                         aria-hidden="true"
                       >
-                        {isPaid ? (
-                          <CheckCircle2 className="w-5 h-5" />
-                        ) : isPending ? (
-                          <Clock className="w-5 h-5" />
-                        ) : (
-                          getInitials(person.full_name)
-                        )}
+                        {getPersonEmoji(person.full_name)}
                       </span>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5 flex-wrap">
@@ -166,7 +160,9 @@ export function HomeDirectory({
                           <StatusBadge status={person.status} />
                         </div>
                         <p className="text-xs font-medium text-ink-muted mt-0.5">
-                          {person.debt_count} {person.debt_count === 1 ? "debt item" : "debt items"} · {person.paid_percentage}% paid
+                          {person.debt_count === 0
+                            ? "No debt listed · Tap to pay"
+                            : `${person.debt_count} ${person.debt_count === 1 ? "debt item" : "debt items"} · ${person.paid_percentage}% paid`}
                         </p>
                       </div>
                     </div>
@@ -174,11 +170,13 @@ export function HomeDirectory({
                     <div className="flex items-center gap-2 shrink-0">
                       <span
                         className={`font-display font-bold text-base tabular-nums-clean ${
-                          isPaid ? "text-paid-dark" : "text-ink"
+                          isPaid ? "text-paid-dark" : person.debt_count === 0 ? "text-ink-muted text-sm" : "text-ink"
                         }`}
                       >
                         {isPaid
                           ? "Paid"
+                          : person.debt_count === 0
+                          ? "Pay"
                           : formatCurrency(person.remaining_total, currencyCode)}
                       </span>
                       <ChevronRight
