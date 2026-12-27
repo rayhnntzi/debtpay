@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
       return {
         id: row.id,
         debt_id: row.debt_id,
-        debt_description: debt?.description || "Utang",
+        debt_description: debt?.description || "Debt",
         debt_original_amount: Number(debt?.original_amount) || 0,
         profile_id: debt?.profile_id || "",
         profile_name: profile?.full_name || "Unknown",

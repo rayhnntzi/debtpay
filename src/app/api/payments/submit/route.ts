@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
   const rl = checkRateLimit(`pay-submit:${ip}`, 20, 10 * 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
-      { error: "Terlalu banyak pengiriman bukti pembayaran. Coba lagi beberapa menit lagi." },
+      { error: "Too many payment submissions. Please try again in a few minutes." },
       { status: 429 }
     );
   }
@@ -34,13 +34,13 @@ export async function POST(req: NextRequest) {
 
   const debtIdCheck = uuidSchema.safeParse(formData.get("debt_id"));
   if (!debtIdCheck.success) {
-    return NextResponse.json({ error: "Pilih item utang yang valid." }, { status: 400 });
+    return NextResponse.json({ error: "Please select a valid debt item." }, { status: 400 });
   }
 
   const amountCheck = paymentAmountSchema.safeParse(formData.get("amount"));
   if (!amountCheck.success) {
     return NextResponse.json(
-      { error: amountCheck.error.issues[0]?.message || "Nominal pembayaran tidak valid." },
+      { error: amountCheck.error.issues[0]?.message || "Invalid payment amount." },
       { status: 400 }
     );
   }
@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
   const proofFile = formData.get("proof");
   if (!(proofFile instanceof File)) {
     return NextResponse.json(
-      { error: "Lampiran bukti pembayaran (gambar/PDF) wajib diisi." },
+      { error: "Payment proof attachment (image/PDF) is required." },
       { status: 400 }
     );
   }
@@ -103,7 +103,7 @@ export async function POST(req: NextRequest) {
       { status: result.duplicate ? 200 : 201 }
     );
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Gagal menyimpan pembayaran.";
+    const msg = err instanceof Error ? err.message : "Failed to save payment.";
     return NextResponse.json(
       { error: msg.replace(/^[A-Z_]+:\s*/, "") },
       { status: 409 }

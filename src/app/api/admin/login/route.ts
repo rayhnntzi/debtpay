@@ -11,7 +11,7 @@ export async function POST(req: NextRequest) {
   const rl = checkRateLimit(`admin-login:${ip}`, 15, 10 * 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
-      { error: "Terlalu banyak percobaan login. Coba lagi beberapa menit lagi." },
+      { error: "Too many login attempts. Please try again in a few minutes." },
       { status: 429 }
     );
   }
@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
 
   const password = String(body.password || "").trim();
   if (!password || password !== getExpectedAdminPassword()) {
-    return NextResponse.json({ error: "Password admin salah." }, { status: 401 });
+    return NextResponse.json({ error: "Incorrect admin password." }, { status: 401 });
   }
 
   const proto = req.headers.get("x-forwarded-proto") || "";

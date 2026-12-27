@@ -45,10 +45,10 @@ export function HomeDirectory({
     try {
       const res = await fetch("/api/public/people", { cache: "no-store" });
       const data = await res.json();
-      if (!res.ok) setError(data.error || "Gagal memuat daftar nama.");
+      if (!res.ok) setError(data.error || "Failed to load people list.");
       else setPeople(data.people || []);
     } catch {
-      setError("Koneksi bermasalah. Coba lagi.");
+      setError("Connection error. Please try again.");
     } finally {
       setReloading(false);
     }
@@ -64,16 +64,16 @@ export function HomeDirectory({
             <CutePanda variant="cap" className="w-16 h-16" />
           </div>
           <h1 className="font-display font-bold text-2xl sm:text-3xl text-ink mt-1">
-            Daftar Nama Utang
+            Debt List
           </h1>
           <p className="text-sm text-ink-soft max-w-[34ch]">
-            Pilih namamu di bawah untuk melihat rincian jumlah utang, apa saja itemnya, lalu bayar via QRIS.
+            Select your name below to view your balance, itemized debts, and pay via QRIS.
           </p>
         </div>
 
         <div className="relative">
           <label htmlFor="people-search" className="sr-only">
-            Cari nama kamu
+            Search your name
           </label>
           <Search
             className="w-4 h-4 text-ink-muted absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
@@ -84,14 +84,14 @@ export function HomeDirectory({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Cari nama..."
+            placeholder="Search name..."
             className="input-field pl-11 pr-10 rounded-full min-h-[48px]"
           />
           {query && (
             <button
               type="button"
               onClick={() => setQuery("")}
-              aria-label="Hapus pencarian"
+              aria-label="Clear search"
               className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/10 text-ink inline-flex items-center justify-center hover:bg-black/15"
             >
               <X className="w-4 h-4" aria-hidden="true" />
@@ -108,28 +108,28 @@ export function HomeDirectory({
               disabled={reloading}
               className="btn-secondary bg-white shrink-0"
             >
-              {reloading ? "Memuat..." : "Coba Lagi"}
+              {reloading ? "Loading..." : "Try Again"}
             </button>
           </div>
         ) : filtered.length === 0 ? (
           <div className="rounded-[20px] bg-surface-warm p-8 text-center flex flex-col items-center gap-2.5">
             <Wallet className="w-7 h-7 text-ink-muted" aria-hidden="true" />
             <p className="font-bold text-ink">
-              {people.length === 0 ? "Belum ada daftar nama" : "Nama tidak ditemukan"}
+              {people.length === 0 ? "No people added yet" : "No matching name found"}
             </p>
             <p className="text-xs text-ink-soft">
               {people.length === 0
-                ? "Tambahkan nama dan rincian utang melalui menu Admin."
-                : "Coba ketik kata kunci nama yang lain."}
+                ? "Add people and debt items from the Admin dashboard."
+                : "Try searching with a different name."}
             </p>
             {query ? (
               <button type="button" onClick={() => setQuery("")} className="btn-secondary bg-white mt-1">
-                Reset Pencarian
+                Reset Search
               </button>
             ) : null}
           </div>
         ) : (
-          <ul className="flex flex-col gap-2.5" aria-label="Daftar orang">
+          <ul className="flex flex-col gap-2.5" aria-label="People list">
             {filtered.map((person, idx) => {
               const isPaid = person.status === "PAID";
               const isPending = person.status === "PENDING_REVIEW";
@@ -166,7 +166,7 @@ export function HomeDirectory({
                           <StatusBadge status={person.status} />
                         </div>
                         <p className="text-xs font-medium text-ink-muted mt-0.5">
-                          {person.debt_count} item utang · {person.paid_percentage}% lunas
+                          {person.debt_count} {person.debt_count === 1 ? "debt item" : "debt items"} · {person.paid_percentage}% paid
                         </p>
                       </div>
                     </div>
@@ -178,7 +178,7 @@ export function HomeDirectory({
                         }`}
                       >
                         {isPaid
-                          ? "Lunas"
+                          ? "Paid"
                           : formatCurrency(person.remaining_total, currencyCode)}
                       </span>
                       <ChevronRight

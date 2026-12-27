@@ -67,7 +67,7 @@ export async function GET() {
       source_method: p.source_method,
       created_at: p.created_at,
       profile_name: debt ? profileMap.get(debt.profile_id) || "Unknown" : "Unknown",
-      debt_description: debt?.description || "Pembayaran",
+      debt_description: debt?.description || "Payment",
     };
   });
 

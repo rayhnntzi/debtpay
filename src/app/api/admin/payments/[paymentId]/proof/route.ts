@@ -21,7 +21,7 @@ export async function GET(
   const db = await readSpreadsheetDb();
   const payment = db.payments.find((p) => p.id === idCheck.data);
   if (!payment?.proof_url) {
-    return NextResponse.json({ error: "Bukti pembayaran tidak ditemukan." }, { status: 404 });
+    return NextResponse.json({ error: "Payment proof not found." }, { status: 404 });
   }
 
   return NextResponse.json({

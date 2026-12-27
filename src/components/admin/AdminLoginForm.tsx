@@ -24,13 +24,13 @@ export function AdminLoginForm({ nextPath }: { nextPath: string }) {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(json.error || "Password salah.");
+        setError(json.error || "Incorrect password.");
         return;
       }
       router.push(nextPath.startsWith("/admin") ? nextPath : "/admin");
       router.refresh();
     } catch {
-      setError("Gagal terhubung ke server.");
+      setError("Failed to connect to server.");
     } finally {
       setLoading(false);
     }
@@ -43,14 +43,14 @@ export function AdminLoginForm({ nextPath }: { nextPath: string }) {
           <Logo />
           <h1 className="font-display font-bold text-2xl text-ink mt-2">Admin Login</h1>
           <p className="text-sm text-ink-soft">
-            Masukkan password admin untuk mengelola daftar nama, utang, dan verifikasi pembayaran QRIS.
+            Enter the admin password to manage people, debts, and QRIS payment verification.
           </p>
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
             <label htmlFor="admin-password" className="text-sm font-bold text-ink">
-              Password Admin
+              Admin Password
             </label>
             <input
               id="admin-password"
@@ -64,7 +64,7 @@ export function AdminLoginForm({ nextPath }: { nextPath: string }) {
                 setPassword(e.target.value);
                 setError(null);
               }}
-              placeholder="Masukkan password..."
+              placeholder="Enter password..."
               className="input-field text-center font-display text-xl tracking-widest min-h-[54px]"
             />
           </div>
@@ -80,12 +80,12 @@ export function AdminLoginForm({ nextPath }: { nextPath: string }) {
             {loading ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                <span>Masuk...</span>
+                <span>Signing in...</span>
               </>
             ) : (
               <>
                 <Lock className="w-4 h-4" aria-hidden="true" />
-                <span>Masuk Admin</span>
+                <span>Sign In</span>
               </>
             )}
           </button>
@@ -93,7 +93,7 @@ export function AdminLoginForm({ nextPath }: { nextPath: string }) {
 
         <div className="text-center">
           <Link href="/" className="text-sm font-semibold text-ink-soft hover:text-ink hover:underline">
-            Kembali ke daftar nama
+            Back to debt list
           </Link>
         </div>
       </div>

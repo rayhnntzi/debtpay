@@ -63,7 +63,7 @@ const DEFAULT_SETTINGS: AdminSettings = {
   merchant_name: "RAYHAN ATHIYYA ALFARIZI, AHLI CHIROPRACTIC",
   nmid: "ID1025455994695",
   payment_instructions:
-    "1. Buka aplikasi m-Banking atau e-Wallet (BCA, Mandiri, BRI, Dana, GoPay, OVO, ShopeePay).\n2. Pilih Scan QR / QRIS lalu scan kode QRIS di atas.\n3. Ketik nominal pembayaran secara manual (QRIS statis).\n4. Pastikan nama penerima sesuai sebelum konfirmasi bayar.\n5. Simpan atau Share bukti transaksi ke DebtPay untuk verifikasi.",
+    "1. Open your mobile banking or e-wallet app.\n2. Choose Scan QR / QRIS and scan the code shown above.\n3. Enter the exact payment amount manually (this is a static QRIS).\n4. Verify the payee name matches before confirming.\n5. Save or share the receipt back to DebtPay for verification.",
   currency_code: "IDR",
   updated_at: "2026-12-27T00:00:00.000Z",
 };
@@ -108,7 +108,7 @@ const STARTER_SPREADSHEET: SpreadsheetDatabase = {
     {
       id: "22222222-2222-4222-8222-222222222201",
       profile_id: "11111111-1111-4111-8111-111111111101",
-      description: "Patungan Makan Malam",
+      description: "Shared Dinner",
       original_amount: 150000,
       due_date: "2027-01-05",
       created_at: "2026-12-20T08:10:00.000Z",
@@ -116,7 +116,7 @@ const STARTER_SPREADSHEET: SpreadsheetDatabase = {
     {
       id: "22222222-2222-4222-8222-222222222202",
       profile_id: "11111111-1111-4111-8111-111111111101",
-      description: "Tiket Nonton & Parkir",
+      description: "Movie Tickets & Parking",
       original_amount: 100000,
       due_date: "2027-01-05",
       created_at: "2026-12-22T14:00:00.000Z",
@@ -124,7 +124,7 @@ const STARTER_SPREADSHEET: SpreadsheetDatabase = {
     {
       id: "22222222-2222-4222-8222-222222222203",
       profile_id: "11111111-1111-4111-8111-111111111101",
-      description: "Beli Kopi & Snack Kantor",
+      description: "Office Coffee & Snacks",
       original_amount: 50000,
       due_date: "2027-01-10",
       created_at: "2026-12-24T09:20:00.000Z",
@@ -132,7 +132,7 @@ const STARTER_SPREADSHEET: SpreadsheetDatabase = {
     {
       id: "22222222-2222-4222-8222-222222222204",
       profile_id: "11111111-1111-4111-8111-111111111102",
-      description: "Sesi Terapi Chiropractic",
+      description: "Chiropractic Session",
       original_amount: 350000,
       due_date: "2027-01-08",
       created_at: "2026-12-21T10:00:00.000Z",
@@ -140,7 +140,7 @@ const STARTER_SPREADSHEET: SpreadsheetDatabase = {
     {
       id: "22222222-2222-4222-8222-222222222205",
       profile_id: "11111111-1111-4111-8111-111111111102",
-      description: "Krim Pijat & Kinesio Tape",
+      description: "Massage Cream & Kinesio Tape",
       original_amount: 150000,
       due_date: "2027-01-08",
       created_at: "2026-12-23T11:30:00.000Z",
@@ -148,7 +148,7 @@ const STARTER_SPREADSHEET: SpreadsheetDatabase = {
     {
       id: "22222222-2222-4222-8222-222222222206",
       profile_id: "11111111-1111-4111-8111-111111111103",
-      description: "Talangan Pesan Barang Online",
+      description: "Online Order Advance",
       original_amount: 220000,
       due_date: "2027-01-12",
       created_at: "2026-12-22T15:45:00.000Z",
@@ -156,7 +156,7 @@ const STARTER_SPREADSHEET: SpreadsheetDatabase = {
     {
       id: "22222222-2222-4222-8222-222222222207",
       profile_id: "11111111-1111-4111-8111-111111111104",
-      description: "Patungan Sewa Lapangan Futsal",
+      description: "Futsal Court Split",
       original_amount: 120000,
       due_date: "2026-12-30",
       created_at: "2026-12-23T12:00:00.000Z",
@@ -238,7 +238,7 @@ const STARTER_SPREADSHEET: SpreadsheetDatabase = {
       payment_id: "33333333-3333-4333-8333-333333333301",
       admin_id: "admin",
       action: "APPROVED",
-      notes: "Pembayaran terverifikasi di mutasi QRIS.",
+      notes: "Payment verified on QRIS statement.",
       created_at: "2026-12-24T14:00:00.000Z",
     },
     {
@@ -246,7 +246,7 @@ const STARTER_SPREADSHEET: SpreadsheetDatabase = {
       payment_id: "33333333-3333-4333-8333-333333333303",
       admin_id: null,
       action: "SUBMITTED",
-      notes: "Dikirim via Share Target sebesar Rp 200.000.",
+      notes: "Submitted via Share Target for Rp 200,000.",
       created_at: "2026-12-26T10:30:00.000Z",
     },
   ],

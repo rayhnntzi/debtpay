@@ -4,11 +4,11 @@ import { PwaRegister } from "@/components/ui/PwaManager";
 
 export const metadata: Metadata = {
   title: {
-    default: "DebtPay: Daftar & Pembayaran Utang QRIS",
+    default: "DebtPay: Debt List & QRIS Payments",
     template: "%s | DebtPay",
   },
   description:
-    "Lihat daftar nama, cek rincian utang, bayar dengan QRIS statis, dan kirim bukti pembayaran dengan mudah.",
+    "View the people list, check debt details, pay using static QRIS, and submit payment proof easily.",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
@@ -37,7 +37,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="id">
+    <html lang="en">
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />

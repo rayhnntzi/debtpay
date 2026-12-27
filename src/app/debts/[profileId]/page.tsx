@@ -40,11 +40,11 @@ export default async function DebtDetailPage({
 
   if (!uuidSchema.safeParse(profileId).success) {
     return (
-      <PublicShell backHref="/" backLabel="Kembali ke daftar nama" maxWidthClass="max-w-[500px]">
+      <PublicShell backHref="/" backLabel="Back to debt list" maxWidthClass="max-w-[500px]">
         <div className="app-shell-card p-8 text-center flex flex-col items-center gap-3">
-          <h1 className="font-display font-bold text-2xl text-ink">Link tidak valid</h1>
+          <h1 className="font-display font-bold text-2xl text-ink">Invalid link</h1>
           <Link href="/" className="btn-primary mt-2">
-            Kembali ke Daftar Nama
+            Back to Debt List
           </Link>
         </div>
       </PublicShell>
@@ -55,12 +55,12 @@ export default async function DebtDetailPage({
 
   if (!res.data) {
     return (
-      <PublicShell backHref="/" backLabel="Kembali ke daftar nama" maxWidthClass="max-w-[500px]">
+      <PublicShell backHref="/" backLabel="Back to debt list" maxWidthClass="max-w-[500px]">
         <div className="app-shell-card p-8 text-center flex flex-col items-center gap-3">
-          <h1 className="font-display font-bold text-2xl text-ink">Nama tidak ditemukan</h1>
+          <h1 className="font-display font-bold text-2xl text-ink">Person not found</h1>
           <p className="text-sm text-ink-soft">{res.error}</p>
           <Link href="/" className="btn-primary mt-2">
-            Kembali ke Daftar Nama
+            Back to Debt List
           </Link>
         </div>
       </PublicShell>
@@ -77,19 +77,19 @@ export default async function DebtDetailPage({
         <CelebrationCard
           eyebrow={profile.full_name}
           amountLabel={formatCurrency(totals.approved_total, currency_code)}
-          subtitle="Semua utang sudah lunas dan terverifikasi! Terima kasih sudah membayar tepat waktu."
-          leftMetaLabel="TOTAL UTANG"
+          subtitle="All debts are fully paid and verified! Thank you for paying on time."
+          leftMetaLabel="TOTAL DEBT"
           leftMetaValue={formatCurrency(totals.original_total, currency_code)}
           rightMetaLabel="STATUS"
-          rightMetaValue="LUNAS"
+          rightMetaValue="PAID"
           topAction={
-            <Link href="/" aria-label="Kembali ke daftar nama" className="icon-circle-btn">
+            <Link href="/" aria-label="Back to debt list" className="icon-circle-btn">
               <X className="w-4 h-4" strokeWidth={2.5} aria-hidden="true" />
             </Link>
           }
           bottomAction={
             <Link href="/" className="btn-primary w-full">
-              Kembali ke Daftar Nama
+              Back to Debt List
             </Link>
           }
         />
@@ -98,14 +98,14 @@ export default async function DebtDetailPage({
            bold name + paid/total pair, stacked warm rounded debt item rows, pinned dark Pay Now CTA */
         <section className="app-shell-card p-5 sm:p-7 flex flex-col gap-5">
           <div className="flex items-center justify-between">
-            <Link href="/" aria-label="Kembali ke daftar nama" className="icon-circle-btn">
+            <Link href="/" aria-label="Back to debt list" className="icon-circle-btn">
               <ArrowLeft className="w-4 h-4" strokeWidth={2.5} aria-hidden="true" />
             </Link>
             <StatusBadge status={totals.status} />
           </div>
 
           <div className="flex flex-col items-center text-center gap-2">
-            <ProgressRing percentage={totals.paid_percentage} label="LUNAS" size={160} strokeWidth={18} />
+            <ProgressRing percentage={totals.paid_percentage} label="PAID" size={160} strokeWidth={18} />
             <h1 className="font-display font-bold text-[28px] text-ink leading-tight mt-1">
               {profile.full_name}
             </h1>
@@ -116,7 +116,7 @@ export default async function DebtDetailPage({
               </span>
             </p>
             <p className="text-xs font-semibold text-ink-soft">
-              Sisa yang harus dibayar:{" "}
+              Remaining balance:{" "}
               <strong className="text-ink">
                 {formatCurrency(totals.remaining_total, currency_code)}
               </strong>
@@ -127,20 +127,20 @@ export default async function DebtDetailPage({
             <div className="rounded-[18px] bg-pending-soft px-4 py-3 text-xs text-pending font-semibold flex items-start gap-2.5">
               <Clock className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
               <span>
-                {formatCurrency(totals.pending_total, currency_code)} sedang menunggu verifikasi admin. Sisa yang bisa dibayar sekarang:{" "}
+                {formatCurrency(totals.pending_total, currency_code)} is awaiting admin verification. Available to pay now:{" "}
                 {formatCurrency(totals.available_to_pay, currency_code)}.
               </span>
             </div>
           )}
 
-          {/* Rincian Utang (apa aja & berapa) */}
+          {/* Debt items */}
           <div className="flex flex-col gap-2.5">
             <p className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-ink-muted px-1">
-              Rincian Utang ({debts.length})
+              Debt Breakdown ({debts.length})
             </p>
             {debts.length === 0 ? (
               <div className="ledger-row p-5 text-center text-sm text-ink-soft">
-                Belum ada rincian utang untuk {profile.full_name}.
+                No debt items assigned to {profile.full_name} yet.
               </div>
             ) : (
               <ul className="flex flex-col gap-2.5">
@@ -167,10 +167,10 @@ export default async function DebtDetailPage({
                               </p>
                               <p className="text-xs font-medium text-ink-muted">
                                 {debt.approved_amount > 0
-                                  ? `Dibayar ${formatCurrency(debt.approved_amount, currency_code)} · Sisa ${formatCurrency(debt.remaining_amount, currency_code)}`
+                                  ? `Paid ${formatCurrency(debt.approved_amount, currency_code)} · Remaining ${formatCurrency(debt.remaining_amount, currency_code)}`
                                   : debt.due_date
-                                  ? `Jatuh tempo ${formatShortDate(debt.due_date)}`
-                                  : "Ketuk untuk bayar"}
+                                  ? `Due ${formatShortDate(debt.due_date)}`
+                                  : "Tap to pay"}
                               </p>
                             </div>
                           </div>
@@ -194,7 +194,7 @@ export default async function DebtDetailPage({
                                 {debt.description}
                               </p>
                               <p className="text-xs font-medium text-ink-muted">
-                                {rowPaid ? "Sudah lunas" : "Menunggu verifikasi"}
+                                {rowPaid ? "Fully paid" : "Pending verification"}
                               </p>
                             </div>
                           </div>
@@ -213,11 +213,11 @@ export default async function DebtDetailPage({
 
           {primaryPayableDebt ? (
             <Link href={`/pay/${primaryPayableDebt.id}`} className="btn-primary w-full mt-1">
-              Lanjut ke Pembayaran
+              Proceed to Payment
             </Link>
           ) : totals.pending_total > 0 ? (
             <p className="text-center text-xs font-semibold text-ink-soft">
-              Seluruh sisa utang sedang menunggu verifikasi admin.
+              The remaining balance is currently awaiting admin verification.
             </p>
           ) : null}
         </section>
@@ -227,7 +227,7 @@ export default async function DebtDetailPage({
       {payments.length > 0 && (
         <section className="app-shell-card p-5 sm:p-6 flex flex-col gap-3">
           <h2 className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-ink-muted px-1">
-            Riwayat Pembayaran ({payments.length})
+            Payment History ({payments.length})
           </h2>
           <ul className="flex flex-col gap-2">
             {payments.map((pay) => (

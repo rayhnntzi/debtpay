@@ -129,7 +129,7 @@ export async function getPublicProfileDetail(profileId: string): Promise<{
     const db = await readSpreadsheetDb();
     const profile = db.profiles.find((p) => p.id === profileId && p.is_active);
     if (!profile) {
-      return { configured: true, data: null, error: "Nama tidak ditemukan." };
+      return { configured: true, data: null, error: "Person not found." };
     }
 
     const debts = db.debts
@@ -185,7 +185,7 @@ export async function getPublicProfileDetail(profileId: string): Promise<{
     const payments: PublicPaymentRecord[] = rawPayments.map((pay) => ({
       id: pay.id,
       debt_id: pay.debt_id,
-      debt_description: debtDescMap.get(pay.debt_id) || "Pembayaran",
+      debt_description: debtDescMap.get(pay.debt_id) || "Payment",
       transaction_code: pay.transaction_code,
       amount: Number(pay.amount) || 0,
       proof_type: pay.proof_type,
@@ -226,7 +226,7 @@ export async function getPublicProfileDetail(profileId: string): Promise<{
       },
     };
   } catch {
-    return { configured: true, data: null, error: "Gagal memuat detail utang." };
+    return { configured: true, data: null, error: "Failed to load debt details." };
   }
 }
 
@@ -242,10 +242,10 @@ export async function getPublicDebtSummary(debtId: string): Promise<{
   try {
     const db = await readSpreadsheetDb();
     const debt = db.debts.find((d) => d.id === debtId);
-    if (!debt) return { configured: true, error: "Utang tidak ditemukan.", data: null };
+    if (!debt) return { configured: true, error: "Debt not found.", data: null };
 
     const profile = db.profiles.find((p) => p.id === debt.profile_id && p.is_active);
-    if (!profile) return { configured: true, error: "Profil tidak aktif.", data: null };
+    if (!profile) return { configured: true, error: "Profile is inactive.", data: null };
 
     let approved = 0;
     let pending = 0;
@@ -281,7 +281,7 @@ export async function getPublicDebtSummary(debtId: string): Promise<{
       },
     };
   } catch {
-    return { configured: true, error: "Gagal memuat data utang.", data: null };
+    return { configured: true, error: "Failed to load debt data.", data: null };
   }
 }
 
@@ -309,7 +309,7 @@ export async function getPublicPaymentStatus(transactionCode: string): Promise<{
     const code = transactionCode.toUpperCase().trim();
     const pay = db.payments.find((p) => p.transaction_code.toUpperCase() === code);
     if (!pay) {
-      return { configured: true, error: "Transaksi tidak ditemukan.", payment: null };
+      return { configured: true, error: "Transaction not found.", payment: null };
     }
     const debt = db.debts.find((d) => d.id === pay.debt_id);
     const profile = debt ? db.profiles.find((p) => p.id === debt.profile_id) : null;
@@ -320,7 +320,7 @@ export async function getPublicPaymentStatus(transactionCode: string): Promise<{
       payment: {
         transaction_code: pay.transaction_code,
         profile_name: profile?.full_name || "Unknown",
-        debt_description: debt?.description || "Pembayaran",
+        debt_description: debt?.description || "Payment",
         debt_id: pay.debt_id,
         profile_id: debt?.profile_id || "",
         amount: Number(pay.amount) || 0,
@@ -334,7 +334,7 @@ export async function getPublicPaymentStatus(transactionCode: string): Promise<{
       },
     };
   } catch {
-    return { configured: true, error: "Gagal mengecek status transaksi.", payment: null };
+    return { configured: true, error: "Failed to check transaction status.", payment: null };
   }
 }
 

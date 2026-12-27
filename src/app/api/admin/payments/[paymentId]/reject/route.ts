@@ -34,7 +34,7 @@ export async function POST(
   });
   if (!parsed.success) {
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || "Alasan penolakan wajib diisi." },
+      { error: parsed.error.issues[0]?.message || "Rejection reason is required." },
       { status: 400 }
     );
   }

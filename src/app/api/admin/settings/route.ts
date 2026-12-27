@@ -34,10 +34,10 @@ export async function PUT(req: NextRequest) {
   const currencyCode = formData.get("currency_code") === "USD" ? "USD" : "IDR";
 
   if (merchantName.length < 2) {
-    return NextResponse.json({ error: "Nama penerima wajib diisi." }, { status: 400 });
+    return NextResponse.json({ error: "Merchant name is required." }, { status: 400 });
   }
   if (paymentInstructions.length < 5) {
-    return NextResponse.json({ error: "Instruksi pembayaran wajib diisi." }, { status: 400 });
+    return NextResponse.json({ error: "Payment instructions are required." }, { status: 400 });
   }
 
   let qrisImageUrl: string | undefined;

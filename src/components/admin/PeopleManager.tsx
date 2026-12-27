@@ -34,7 +34,6 @@ export function PeopleManager({ currencyCode }: { currencyCode: string }) {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<PersonRow | null>(null);
   const [fullName, setFullName] = useState("");
-  const [phone, setPhone] = useState("");
   const [saving, setSaving] = useState(false);
 
   const load = async () => {
@@ -59,7 +58,6 @@ export function PeopleManager({ currencyCode }: { currencyCode: string }) {
   const openCreate = () => {
     setEditing(null);
     setFullName("");
-    setPhone("");
     setFormOpen(true);
     setNotice(null);
     setError(null);
@@ -68,7 +66,6 @@ export function PeopleManager({ currencyCode }: { currencyCode: string }) {
   const openEdit = (p: PersonRow) => {
     setEditing(p);
     setFullName(p.full_name);
-    setPhone(p.phone || "");
     setFormOpen(true);
     setNotice(null);
     setError(null);
@@ -85,7 +82,7 @@ export function PeopleManager({ currencyCode }: { currencyCode: string }) {
         {
           method: editing ? "PATCH" : "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ full_name: fullName.trim(), phone: phone.trim() || null }),
+          body: JSON.stringify({ full_name: fullName.trim() }),
         }
       );
       const json = await res.json();
@@ -178,34 +175,20 @@ export function PeopleManager({ currencyCode }: { currencyCode: string }) {
               <X className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="person-name" className="text-sm font-bold text-ink">
-                Full name
-              </label>
-              <input
-                id="person-name"
-                type="text"
-                required
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder="Enter full name"
-                className="input-field"
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="person-phone" className="text-sm font-bold text-ink">
-                Phone number (private, admin only)
-              </label>
-              <input
-                id="person-phone"
-                type="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="08xxxxxxxxxx"
-                className="input-field"
-              />
-            </div>
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="person-name" className="text-sm font-bold text-ink">
+              Full name
+            </label>
+            <input
+              id="person-name"
+              type="text"
+              required
+              autoFocus
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              placeholder="Enter full name"
+              className="input-field"
+            />
           </div>
           <div className="flex gap-2 justify-end">
             <button type="button" onClick={() => setFormOpen(false)} className="btn-secondary">
@@ -249,7 +232,6 @@ export function PeopleManager({ currencyCode }: { currencyCode: string }) {
                     </span>
                   </div>
                   <p className="text-xs text-ink-soft mt-1">
-                    {p.phone ? `${p.phone} · ` : ""}
                     {p.debt_count} {p.debt_count === 1 ? "debt" : "debts"} · Remaining{" "}
                     <strong className="text-ink">
                       {formatCurrency(p.remaining_total, currencyCode)}

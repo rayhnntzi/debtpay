@@ -38,10 +38,10 @@ export function PaymentAmountForm({
   const [error, setError] = useState<string | null>(null);
 
   const presets = [
-    { id: "25", label: "25%", note: "Sebagian", value: Math.max(1, Math.round(availableToPay * 0.25)) },
-    { id: "50", label: "50%", note: "Setengah", value: Math.max(1, Math.round(availableToPay * 0.5)) },
-    { id: "75", label: "75%", note: "Sebagian besar", value: Math.max(1, Math.round(availableToPay * 0.75)) },
-    { id: "FULL", label: "100%", note: "Lunas", value: availableToPay },
+    { id: "25", label: "25%", note: "Partial", value: Math.max(1, Math.round(availableToPay * 0.25)) },
+    { id: "50", label: "50%", note: "Half", value: Math.max(1, Math.round(availableToPay * 0.5)) },
+    { id: "75", label: "75%", note: "Most", value: Math.max(1, Math.round(availableToPay * 0.75)) },
+    { id: "FULL", label: "100%", note: "Full", value: availableToPay },
   ];
 
   const numericCurrent = Number(amountInput.replace(/[^\d]/g, "")) || 0;
@@ -57,16 +57,16 @@ export function PaymentAmountForm({
     setError(null);
 
     if (availableToPay <= 0) {
-      setError("Tidak ada sisa tagihan yang bisa dibayar karena sudah lunas atau sedang menunggu verifikasi.");
+      setError("No balance is available to pay because it is already paid or pending verification.");
       return;
     }
     if (!Number.isFinite(numericCurrent) || numericCurrent <= 0) {
-      setError("Masukkan nominal pembayaran yang valid.");
+      setError("Please enter a valid payment amount.");
       return;
     }
     if (numericCurrent > availableToPay) {
       setError(
-        `Nominal melebihi sisa utang tersedia (${formatCurrency(availableToPay, currencyCode)}).`
+        `Amount exceeds available balance (${formatCurrency(availableToPay, currencyCode)}).`
       );
       return;
     }
@@ -81,13 +81,13 @@ export function PaymentAmountForm({
         <div className="flex items-center justify-between">
           <Link
             href={`/debts/${profileId}`}
-            aria-label={`Kembali ke rincian ${profileName}`}
+            aria-label={`Back to ${profileName}`}
             className="icon-circle-btn"
           >
             <ArrowLeft className="w-4 h-4" strokeWidth={2.5} aria-hidden="true" />
           </Link>
           <span className="text-[11px] font-extrabold uppercase tracking-wider text-ink-soft">
-            Langkah 1 / 3
+            Step 1 / 3
           </span>
         </div>
 
@@ -100,7 +100,7 @@ export function PaymentAmountForm({
             {formatCurrency(numericCurrent, currencyCode)}
           </h1>
           <p className="text-xs font-medium text-ink-soft">
-            Sisa tersedia {formatCurrency(availableToPay, currencyCode)} (Dibayar{" "}
+            Available {formatCurrency(availableToPay, currencyCode)} (Paid{" "}
             {formatCurrency(approvedAmount, currencyCode)} /{" "}
             {formatCurrency(originalAmount, currencyCode)})
           </p>
@@ -113,14 +113,14 @@ export function PaymentAmountForm({
           <div className="rounded-[18px] bg-pending-soft px-4 py-3 text-xs text-pending font-semibold flex items-start gap-2">
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
             <span>
-              {formatCurrency(pendingAmount, currencyCode)} sedang menunggu verifikasi admin sehingga tidak bisa dibayar ganda.
+              {formatCurrency(pendingAmount, currencyCode)} is awaiting admin verification and reserved to prevent duplicate payment.
             </span>
           </div>
         )}
 
         {availableToPay <= 0 ? (
           <div className="rounded-[18px] bg-rejected-soft p-4 text-sm font-semibold text-rejected">
-            Pembayaran baru diblokir karena seluruh sisa utang sudah lunas atau sedang menunggu verifikasi.
+            New payments are blocked because the remaining balance is already paid or pending verification.
           </div>
         ) : (
           <>
@@ -153,7 +153,7 @@ export function PaymentAmountForm({
                 htmlFor="payment-amount"
                 className="text-xs font-extrabold uppercase tracking-wider text-ink-muted"
               >
-                Atau ketik nominal manual ({currencyCode})
+                Or enter amount manually ({currencyCode})
               </label>
               <input
                 id="payment-amount"
@@ -165,7 +165,7 @@ export function PaymentAmountForm({
                   setAmountInput(e.target.value.replace(/[^\d]/g, ""));
                   setError(null);
                 }}
-                placeholder="Contoh: 50000"
+                placeholder="Example: 50000"
                 className="input-field font-display text-2xl min-h-[54px] tabular-nums-clean"
               />
             </div>
@@ -179,7 +179,7 @@ export function PaymentAmountForm({
         )}
 
         <button type="submit" disabled={availableToPay <= 0} className="btn-primary w-full">
-          Lanjut ke Kode QRIS
+          Continue to QRIS Code
         </button>
       </div>
     </form>
