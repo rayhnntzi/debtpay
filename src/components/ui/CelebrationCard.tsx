@@ -71,9 +71,9 @@ export function CelebrationCard({
 
       {/* Center hero */}
       <div className="relative z-10 flex flex-col items-center text-center my-4 gap-2">
-        <CutePanda variant="celebrate" className="w-36 h-36 drop-shadow-sm" />
+        <CutePanda variant="celebrate" className="w-36 h-36 drop-shadow-sm animate-float-gentle" />
 
-        <p className="font-display font-bold heading-amount text-white tabular-nums-clean">
+        <p className="font-display font-bold heading-amount text-white tabular-nums-clean animate-pop-in">
           {amountLabel}
         </p>
 

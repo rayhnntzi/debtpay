@@ -3,10 +3,11 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ChevronRight, Search, Wallet, X } from "lucide-react";
+import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
 import { CutePanda } from "@/components/ui/CutePanda";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { InstallAppButton } from "@/components/ui/PwaManager";
-import { formatCurrency, getPersonEmoji } from "@/lib/utils";
+import { getPersonEmoji } from "@/lib/utils";
 import type { ProfileSummary } from "@/lib/types";
 
 interface HomeDirectoryProps {
@@ -60,8 +61,8 @@ export function HomeDirectory({
 
       <section className="app-shell-card p-5 sm:p-7 flex flex-col gap-5">
         <div className="flex flex-col items-center text-center gap-2">
-          <div className="w-20 h-20 rounded-[26px] bg-surface-cream flex items-center justify-center">
-            <CutePanda variant="cap" className="w-16 h-16" />
+          <div className="w-20 h-20 rounded-[26px] bg-surface-cream flex items-center justify-center animate-pop-in">
+            <CutePanda variant="cap" className="w-16 h-16 animate-float-gentle" />
           </div>
           <h1 className="font-display font-bold text-2xl sm:text-3xl text-ink mt-1">
             Debt List
@@ -134,10 +135,14 @@ export function HomeDirectory({
               const isPaid = person.status === "PAID";
               const isPending = person.status === "PENDING_REVIEW";
               return (
-                <li key={person.id}>
+                <li
+                  key={person.id}
+                  className="animate-stagger-item"
+                  style={{ "--stagger-delay": `${Math.min(idx, 10) * 45}ms` } as React.CSSProperties}
+                >
                   <Link
                     href={`/debts/${person.id}`}
-                    className="ledger-row px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#ECEBEF] active:bg-[#E4E3E7] group"
+                    className="ledger-row px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#ECEBEF] hover:-translate-y-0.5 active:scale-[0.99] active:bg-[#E4E3E7] group"
                   >
                     <div className="flex items-center gap-3.5 min-w-0 flex-1">
                       <span
@@ -173,11 +178,17 @@ export function HomeDirectory({
                           isPaid ? "text-paid-dark" : person.debt_count === 0 ? "text-ink-muted text-sm" : "text-ink"
                         }`}
                       >
-                        {isPaid
-                          ? "Paid"
-                          : person.debt_count === 0
-                          ? "Pay"
-                          : formatCurrency(person.remaining_total, currencyCode)}
+                        {isPaid ? (
+                          "Paid"
+                        ) : person.debt_count === 0 ? (
+                          "Pay"
+                        ) : (
+                          <AnimatedNumber
+                            value={person.remaining_total}
+                            currencyCode={currencyCode}
+                            duration={650 + Math.min(idx, 6) * 80}
+                          />
+                        )}
                       </span>
                       <ChevronRight
                         className="w-4 h-4 text-ink-muted group-hover:text-ink transition-colors"

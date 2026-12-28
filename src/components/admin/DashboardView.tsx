@@ -12,6 +12,7 @@ import {
   YAxis,
 } from "recharts";
 import { AlertCircle, ArrowRight, CheckCircle2, Clock, Loader2, XCircle } from "lucide-react";
+import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { formatCurrency, formatDateTime } from "@/lib/utils";
 
@@ -128,39 +129,46 @@ export function DashboardView() {
 
       {/* Primary balance summary */}
       <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="app-shell-card p-5">
+        <div className="app-shell-card p-5 animate-stagger-item">
           <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
             Total Debt Overall
           </p>
-          <p className="font-display font-bold text-3xl text-ink mt-1.5">
-            {formatCurrency(totals.total_debt, currency_code)}
+          <p className="font-display font-bold text-3xl text-ink mt-1.5 tabular-nums-clean">
+            <AnimatedNumber value={totals.total_debt} currencyCode={currency_code} duration={750} />
           </p>
           <p className="text-xs font-medium text-ink-soft mt-1">
-            {collectedPct}% approved and settled
+            <AnimatedNumber value={collectedPct} mode="percent" duration={750} /> approved and settled
           </p>
         </div>
 
-        <div className="rounded-[28px] bg-paid text-white p-5 shadow-shell">
+        <div
+          className="rounded-[28px] bg-paid text-white p-5 shadow-shell animate-stagger-item"
+          style={{ "--stagger-delay": "70ms" } as React.CSSProperties}
+        >
           <p className="text-[11px] font-bold uppercase tracking-wider text-white/85">
             Total Approved Payments
           </p>
-          <p className="font-display font-bold text-3xl text-white mt-1.5">
-            {formatCurrency(totals.total_approved, currency_code)}
+          <p className="font-display font-bold text-3xl text-white mt-1.5 tabular-nums-clean">
+            <AnimatedNumber value={totals.total_approved} currencyCode={currency_code} duration={850} />
           </p>
           <p className="text-xs font-medium text-white/90 mt-1">
-            {totals.approved_count} verified transactions
+            <AnimatedNumber value={totals.approved_count} mode="number" duration={600} /> verified transactions
           </p>
         </div>
 
-        <div className="rounded-[28px] bg-surface-cream p-5 shadow-shell">
+        <div
+          className="rounded-[28px] bg-surface-cream p-5 shadow-shell animate-stagger-item"
+          style={{ "--stagger-delay": "140ms" } as React.CSSProperties}
+        >
           <p className="text-[11px] font-bold uppercase tracking-wider text-ink-soft">
             Total Remaining Debt
           </p>
-          <p className="font-display font-bold text-3xl text-ink mt-1.5">
-            {formatCurrency(totals.total_remaining, currency_code)}
+          <p className="font-display font-bold text-3xl text-ink mt-1.5 tabular-nums-clean">
+            <AnimatedNumber value={totals.total_remaining} currencyCode={currency_code} duration={900} />
           </p>
           <p className="text-xs font-medium text-ink-soft mt-1">
-            {totals.pending_count} pending · {totals.rejected_count} rejected
+            <AnimatedNumber value={totals.pending_count} mode="number" duration={500} /> pending ·{" "}
+            <AnimatedNumber value={totals.rejected_count} mode="number" duration={500} /> rejected
           </p>
         </div>
       </section>

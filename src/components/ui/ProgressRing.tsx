@@ -1,4 +1,8 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
+import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
 
 interface ProgressRingProps {
   percentage: number;
@@ -10,7 +14,7 @@ interface ProgressRingProps {
 
 /**
  * Circular thick-stroke progress ring matching the exact eucalyptus-sage arc
- * (#BDD7C2 over #F3F1F2 track) from the center screen of the design reference.
+ * (#BDD7C2 over #F3F1F2 track) with smooth arc sweep and number count-up.
  */
 export function ProgressRing({
   percentage,
@@ -20,13 +24,22 @@ export function ProgressRing({
   className,
 }: ProgressRingProps) {
   const safePct = Math.max(0, Math.min(100, Math.round(percentage)));
+  const [animatedPct, setAnimatedPct] = useState(0);
+
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      setAnimatedPct(safePct);
+    });
+    return () => cancelAnimationFrame(id);
+  }, [safePct]);
+
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
-  const dashOffset = circumference - (safePct / 100) * circumference;
+  const dashOffset = circumference - (animatedPct / 100) * circumference;
 
   return (
     <div
-      className={cn("relative inline-flex items-center justify-center shrink-0", className)}
+      className={cn("relative inline-flex items-center justify-center shrink-0 animate-pop-in", className)}
       style={{ width: size, height: size }}
       role="img"
       aria-label={`${safePct} percent ${label.toLowerCase()}`}
@@ -56,18 +69,21 @@ export function ProgressRing({
           strokeLinecap="round"
           strokeDasharray={circumference}
           strokeDashoffset={dashOffset}
-          className="transition-[stroke-dashoffset] duration-300"
+          style={{
+            transition: "stroke-dashoffset 850ms cubic-bezier(0.22, 1, 0.36, 1)",
+          }}
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-3">
-        <span
+        <AnimatedNumber
+          value={safePct}
+          mode="percent"
+          duration={820}
           className={cn(
             "font-display font-bold text-ink leading-none tabular-nums-clean",
             size >= 145 ? "text-[34px]" : size >= 96 ? "text-xl" : "text-xs"
           )}
-        >
-          {safePct}%
-        </span>
+        />
         {size >= 96 && (
           <span className="mt-1 text-[10px] font-extrabold uppercase tracking-[0.12em] text-ink">
             {label}

@@ -56,22 +56,22 @@ export function getInitials(name: string): string {
 }
 
 const PERSON_EMOJIS = [
-  "🧑",
-  "👩",
   "👨",
-  "🧑🏻",
-  "👩🏻",
   "👨🏻",
-  "🧑🏼",
-  "👩🏼",
   "👨🏼",
-  "🧑🏽",
-  "👩🏽",
   "👨🏽",
+  "🧔",
+  "🧔🏻",
+  "🧔🏼",
+  "👦",
+  "👦🏻",
+  "👦🏼",
+  "👨🏻‍💻",
+  "👨🏽‍🎓",
 ];
 
 /**
- * Deterministic iPhone-style person emoji assigned to each name.
+ * Deterministic male person emoji assigned to each name.
  */
 export function getPersonEmoji(name: string): string {
   let hash = 0;

@@ -80,7 +80,7 @@ export function CustomPaymentForm({
         </div>
 
         <div className="flex flex-col items-center text-center pb-2 gap-1">
-          <CutePanda variant="cap" className="w-28 h-28" />
+          <CutePanda variant="cap" className="w-28 h-28 animate-float-gentle" />
           <p className="text-xs font-bold text-ink-soft">{profileName}</p>
           <h1 className="font-display font-bold heading-amount text-ink tabular-nums-clean">
             {formatCurrency(numericAmount, currencyCode)}

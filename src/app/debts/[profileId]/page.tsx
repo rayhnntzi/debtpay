@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { PublicShell } from "@/components/public/PublicShell";
+import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
 import { ProgressRing } from "@/components/ui/ProgressRing";
 import { CelebrationCard } from "@/components/ui/CelebrationCard";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -116,15 +117,15 @@ export default async function DebtDetailPage({
               <span>{profile.full_name}</span>
             </h1>
             <p className="font-display font-bold text-lg text-ink tabular-nums-clean">
-              {formatCurrency(totals.approved_total, currency_code)}{" "}
+              <AnimatedNumber value={totals.approved_total} currencyCode={currency_code} duration={750} />{" "}
               <span className="text-ink-muted font-medium">
-                / {formatCurrency(totals.original_total, currency_code)}
+                / <AnimatedNumber value={totals.original_total} currencyCode={currency_code} duration={750} />
               </span>
             </p>
             <p className="text-xs font-semibold text-ink-soft">
               Remaining balance:{" "}
               <strong className="text-ink">
-                {formatCurrency(totals.remaining_total, currency_code)}
+                <AnimatedNumber value={totals.remaining_total} currencyCode={currency_code} duration={800} />
               </strong>
             </p>
           </div>
@@ -150,15 +151,19 @@ export default async function DebtDetailPage({
               </div>
             ) : (
               <ul className="flex flex-col gap-2.5">
-                {debts.map((debt) => {
+                {debts.map((debt, idx) => {
                   const { Icon, bg } = pickDebtIcon(debt.description);
                   const rowPaid = debt.remaining_amount === 0;
                   return (
-                    <li key={debt.id}>
+                    <li
+                      key={debt.id}
+                      className="animate-stagger-item"
+                      style={{ "--stagger-delay": `${Math.min(idx, 10) * 55}ms` } as React.CSSProperties}
+                    >
                       {debt.available_to_pay > 0 ? (
                         <Link
                           href={`/pay/${debt.id}`}
-                          className="ledger-row px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#ECEBEF] transition-colors"
+                          className="ledger-row px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#ECEBEF] hover:-translate-y-0.5 active:scale-[0.99] transition-all"
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             <span
